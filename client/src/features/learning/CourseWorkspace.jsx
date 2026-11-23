@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { Link } from 'react-router-dom';
 import { getApiError, putLearningData } from '../../api.js';
-import { useLearningData } from './useLearningData.js';
+import { useResource } from '../../useResource.js';
 
 function LessonMaterial({ blocks }) {
   return blocks.map((block, index) => {
@@ -15,7 +15,7 @@ function LessonMaterial({ blocks }) {
 function GroupInsights({ courseId, base, account }) {
   const [revision, setRevision] = useState(0);
   const [live, setLive] = useState(false);
-  const { data, loading, error } = useLearningData(`${base}/insights`, revision, account.id);
+  const { data, loading, error } = useResource(`${base}/insights`, revision, account.id);
 
   useEffect(() => {
     const serverUrl = new URL(import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000', window.location.origin);
@@ -54,17 +54,18 @@ function GroupInsights({ courseId, base, account }) {
 }
 
 export default function CourseWorkspace({ courseId, lessonId, account }) {
-  const base = `/courses/${courseId}`;
+  const coursePath = `/courses/${courseId}`;
+  const base = `/learning${coursePath}`;
   const [revision, setRevision] = useState(0);
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState('');
-  const courseRequest = useLearningData(base);
-  const progressRequest = useLearningData(account?.role === 'student' ? `${base}/progress` : null, revision, account?.id);
+  const courseRequest = useResource(base);
+  const progressRequest = useResource(account?.role === 'student' ? `${base}/progress` : null, revision, account?.id);
   const { course, lessons = [] } = courseRequest.data ?? {};
   const selected = lessonId ? lessons.find(({ id }) => String(id) === lessonId) : lessons[0];
   const isEnrolled = progressRequest.data?.enrolled;
   const materialPath = isEnrolled && selected ? `${base}/lessons/${selected.id}` : null;
-  const material = useLearningData(materialPath, 0, account?.id);
+  const material = useResource(materialPath, 0, account?.id);
   const completedIds = progressRequest.data?.completedIds ?? [];
   const completed = completedIds.includes(selected?.id);
 
@@ -99,7 +100,7 @@ export default function CourseWorkspace({ courseId, lessonId, account }) {
           </div>}
           <ol>{lessons.map((lesson) => (
             <li key={lesson.id}>
-              <Link to={`${base}/lessons/${lesson.id}`} aria-current={selected?.id === lesson.id ? 'page' : undefined}>
+              <Link to={`${coursePath}/lessons/${lesson.id}`} aria-current={selected?.id === lesson.id ? 'page' : undefined}>
                 <span className="lesson-position" aria-label={completedIds.includes(lesson.id) ? 'Пройдено' : undefined}>{completedIds.includes(lesson.id) ? '✓' : lesson.position}</span>
                 <span>{lesson.title}</span>
               </Link>
@@ -114,7 +115,7 @@ export default function CourseWorkspace({ courseId, lessonId, account }) {
             {progressRequest.error && <p role="alert">{progressRequest.error}</p>}
             {actionError && <p className="studio-error" role="alert">{actionError}</p>}
             {!isEnrolled && <p>{course.description}</p>}
-            {!account && <Link className="studio-primary" to="/login" state={{ next: base }}>Войти, чтобы записаться</Link>}
+            {!account && <Link className="studio-primary" to="/login" state={{ next: coursePath }}>Войти, чтобы записаться</Link>}
             {account && progressRequest.data && !isEnrolled && lessons.length > 0 && (
               <button className="studio-primary" disabled={pending || progressRequest.loading} onClick={() => mutate(`${base}/enrollment`)}>Записаться на курс</button>
             )}
@@ -126,7 +127,7 @@ export default function CourseWorkspace({ courseId, lessonId, account }) {
                 {completed ? <p role="status">✓ Занятие пройдено</p> : (
                   <button className="studio-primary" disabled={pending || progressRequest.loading} onClick={() => mutate(`${materialPath}/completion`)}>Отметить пройденным</button>
                 )}
-                {lessons[lessons.indexOf(selected) + 1] && <Link className="studio-outline" to={`${base}/lessons/${lessons[lessons.indexOf(selected) + 1].id}`}>Следующее занятие</Link>}
+                {lessons[lessons.indexOf(selected) + 1] && <Link className="studio-outline" to={`${coursePath}/lessons/${lessons[lessons.indexOf(selected) + 1].id}`}>Следующее занятие</Link>}
               </footer>
             </>}
           </article>

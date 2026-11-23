@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useLearningData } from './useLearningData.js';
+import { useResource } from '../../useResource.js';
 
 export default function Catalog({ account }) {
-  const { data: courses, loading, error } = useLearningData('/courses');
+  const { data: courses, loading, error } = useResource('/learning/courses');
   const [search, setSearch] = useState('');
   const query = search.trim().toLocaleLowerCase('ru');
   const visible = courses?.filter((course) => `${course.title} ${course.teacher}`.toLocaleLowerCase('ru').includes(query)) ?? [];

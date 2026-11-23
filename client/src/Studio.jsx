@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, usePa
 import { getApiError, login, register } from './api.js';
 import CourseManagement from './features/management/CourseManagement.jsx';
 import CourseChat from './CourseChat.jsx';
+import { Journal, MeetingJournal, Schedule } from './features/journal/Journal.jsx';
 import Catalog from './features/learning/Catalog.jsx';
 import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
 import './studio.css';
@@ -87,6 +88,8 @@ export default function Studio() {
         <Link className="studio-brand" to="/">Семестр</Link>
         <nav aria-label="Главное меню">
           <NavLink end to="/">Каталог</NavLink>
+          {account?.role === 'student' && <NavLink to="/schedule">Моё расписание</NavLink>}
+          {account?.role === 'admin' && <NavLink to="/journal">Журнал</NavLink>}
           <NavLink to="/discussions">Обсуждения</NavLink>
           {account?.role === 'admin' && <NavLink to="/manage">Курсы и настройки</NavLink>}
         </nav>
@@ -100,6 +103,9 @@ export default function Studio() {
         <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
         <Route path="/login" element={<AccessForm key="login" kind="login" onAccess={acceptAccess} />} />
         <Route path="/register" element={<AccessForm key="register" kind="register" onAccess={acceptAccess} />} />
+        <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
+        <Route path="/journal" element={account?.role === 'admin' ? <Journal account={account} /> : <Navigate to="/" replace />} />
+        <Route path="/journal/:meetingId" element={account?.role === 'admin' ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
         <Route path="/discussions" element={<main className="studio-container"><h1>Обсуждения</h1><CourseChat /></main>} />
         <Route path="/manage" element={account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
         <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/">Перейти в каталог</Link></main>} />

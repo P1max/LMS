@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { getApiError, getLearningData } from '../../api.js';
+import { getApiError, getData } from './api.js';
 
-export function useLearningData(path, revision = 0, identity = null) {
+export function useResource(path, revision = 0, identity = null) {
   const [request, setRequest] = useState(null);
 
   useEffect(() => {
@@ -9,7 +9,7 @@ export function useLearningData(path, revision = 0, identity = null) {
     const controller = new AbortController();
     async function load() {
       try {
-        const data = await getLearningData(path, controller.signal);
+        const data = await getData(path, controller.signal);
         if (!controller.signal.aborted) setRequest({ path, revision, identity, data });
       } catch (error) {
         if (!controller.signal.aborted) setRequest({ path, revision, identity, error: getApiError(error) });

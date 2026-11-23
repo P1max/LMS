@@ -64,12 +64,16 @@ export async function register(credentials) {
   await api.post('/auth/register', credentials);
 }
 
-export async function getLearningData(path, signal) {
-  const response = await api.get(`/learning${path}`, { signal });
+export async function putLearningData(path) {
+  return saveData(path, undefined, 'put');
+}
+
+export async function getData(path, signal) {
+  const response = await api.get(path, { signal });
   return response.data.data;
 }
 
-export async function putLearningData(path) {
-  const response = await api.put(`/learning${path}`);
+export async function saveData(path, body, method = 'post') {
+  const response = await api.request({ method, url: path, data: body });
   return response.data.data;
 }
