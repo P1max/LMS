@@ -25,6 +25,7 @@ const meetingsQuery = `
 
 router.use(authenticate);
 router.use('/excel', require('./excel/routes'));
+router.use('/audit', require('./audit'));
 
 router.get('/schedule', async (req, res) => {
   const schedule = await rows(`
@@ -81,6 +82,11 @@ function access(actor, meeting) {
 function requireAdmin(actor) {
   if (actor.role !== 'admin') fail(403, 'Расписание изменяет администратор');
 }
+
+router.get('/meetings/:meetingId', async (req, res) => {
+  requireAdmin(req.user);
+  res.set('Cache-Control', 'private, no-store').json({ data: await meetingById(req.params.meetingId) });
+});
 
 router.post('/meetings', async (req, res) => {
   const { courseId, groupId } = req.body ?? {};

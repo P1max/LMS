@@ -332,3 +332,8 @@
 .facilities-content .facilities-finder { margin-bottom: 0; }
 .facilities-merge-form { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin: .75rem 0; }
 .facilities-merge-form label { flex: 1 1 16rem; min-width: 0; }
+
+.schedule-audit-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin: .8rem 0; }
+.schedule-audit-list { list-style: none; padding: 0; margin: .65rem 0 0; max-height: 26rem; overflow: auto; }
+.schedule-audit-list li { display: flex; justify-content: space-between; align-items: center; gap: .65rem; flex-wrap: wrap; overflow-wrap: anywhere; border-top: 1px solid var(--line); padding: .55rem 0; }
+.schedule-audit-list p { margin: .15rem 0; }

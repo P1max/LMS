@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { getApiError, saveData } from '../../api.js';
+import { getApiError, getData, saveData } from '../../api.js';
 import { campusInputDate } from '../facilities/time.js';
+import ScheduleAudit from './ScheduleAudit.jsx';
 import ScheduleExcel from './ScheduleExcel.jsx';
 import ScheduleExport from '../student/ScheduleExport.jsx';
 import { useResource } from '../../useResource.js';
@@ -104,7 +105,7 @@ function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefi
   }
 
   const current = editing && meetings.find(({ id }) => id === editing.id);
-  return <section className="meeting-editor" aria-label={editing ? 'Редактирование занятия' : 'Добавление занятия'}>
+  return <section id="meeting-editor" className="meeting-editor" aria-label={editing ? 'Редактирование занятия' : 'Добавление занятия'}>
     <h2>{editing ? 'Редактирование занятия' : 'Добавить занятие'}</h2>
     {editing && <p>{editing.courseTitle}{editing.groupName && ` / ${editing.groupName}`}</p>}
     {!editing && !groups.assignments.length && <p>Сначала назначьте преподавателя группе на странице <Link to="/academic">«Группы и доступ»</Link>.</p>}
@@ -176,6 +177,11 @@ export function Journal({ account }) {
     <h1>Журнал занятий</h1>
     {!admin && <p>{account.role === 'teacher' ? 'Занятия назначенных групп и курсов.' : 'Посещаемость вашей группы. Можно отметить отсутствие «Н».'}</p>}
     {admin && groups.data && <ScheduleExcel accountId={account.id} groups={groups.data.groups} onSaved={() => setRevision((current) => current + 1)} />}
+    {admin && facilities.data && <ScheduleAudit accountId={account.id} zone={facilities.data.zone} revision={revision} onEdit={async (id) => {
+      const meeting = await getData(`/journal/meetings/${id}`);
+      setEditing(meeting);
+      requestAnimationFrame(() => document.getElementById('meeting-editor')?.scrollIntoView({ block: 'start' }));
+    }} />}
     {admin && groups.data && courses.data && facilities.data && <MeetingEditor key={editing?.id || `new:${params}`} prefill={prefill} editing={editing} onEdit={setEditing}
       groups={groups.data} meetings={rows} courses={courses.data} facilities={facilities.data} accountId={account.id} onSaved={() => setRevision((current) => current + 1)} />}
     {error && <p role="alert">{error}</p>}
