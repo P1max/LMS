@@ -3,7 +3,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, usePa
 import { getApiError, getData, login, register } from './api.js';
 import AcademicAdmin from './features/academic/AcademicAdmin.jsx';
 import CourseManagement from './features/management/CourseManagement.jsx';
-import CourseChat from './CourseChat.jsx';
+import { Discussions, DiscussionRoom } from './features/discussions/Discussions.jsx';
 import { Journal, MeetingJournal, Schedule } from './features/journal/Journal.jsx';
 import { Materials, MaterialsProgram, MaterialsEditor } from './features/materials/Materials.jsx';
 import Catalog from './features/learning/Catalog.jsx';
@@ -70,6 +70,7 @@ function CourseRoute({ account }) {
 export default function Studio() {
   const [account, setAccount] = useState(readAccount);
   const navigate = useNavigate();
+  const location = useLocation();
   const [verifiedAccountId, setVerifiedAccountId] = useState(null);
 
   const accountId = account?.id;
@@ -145,7 +146,8 @@ export default function Studio() {
         <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
         <Route path="/journal" element={profileLoading ? loadingView : canOpenJournal ? <Journal account={account} /> : <Navigate to="/" replace />} />
         <Route path="/journal/:meetingId" element={profileLoading ? loadingView : canOpenJournal ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
-        <Route path="/discussions" element={<main className="studio-container"><h1>Обсуждения</h1><CourseChat /></main>} />
+        <Route path="/discussions" element={account ? <Discussions account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
+        <Route path="/discussions/groups/:groupId/courses/:courseId" element={account ? <DiscussionRoom account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
         <Route path="/materials" element={profileLoading ? loadingView : canEditMaterials ? <Materials account={account} /> : <Navigate to="/" replace />} />
         <Route path="/materials/groups/:groupId/courses/:courseId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsProgram account={account} /> : <Navigate to="/" replace />} />
         <Route path="/materials/groups/:groupId/courses/:courseId/lessons/:lessonId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsEditor account={account} /> : <Navigate to="/" replace />} />

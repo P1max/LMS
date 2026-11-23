@@ -138,3 +138,17 @@
 .material-editor form { margin-bottom: 1rem; }
 .material-add { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin: 1rem 0; }
 .lesson-text, .lesson-practice p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.discussion-panel { background: #fff; border: 1px solid var(--line); border-radius: .55rem; max-width: 66rem; }
+.discussion-toolbar { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
+.discussion-toolbar p { margin: 0; color: #466275; }
+.discussion-thread { height: min(53vh, 33rem); overflow-y: auto; overscroll-behavior: contain; list-style: none; padding: 0; margin: 0; }
+.discussion-thread li { padding: .9rem 1rem; border-bottom: 1px solid var(--line); }
+.discussion-thread li.discussion-own { background: #f2f8fc; }
+.discussion-thread p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0 0; }
+.discussion-byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .75rem; overflow-wrap: anywhere; }
+.discussion-byline time, .discussion-byline span { color: #466275; font-size: .85rem; }
+.discussion-compose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; align-items: end; padding: .85rem 1rem; }
+.discussion-compose label { display: grid; gap: .25rem; }
+.discussion-compose textarea { resize: vertical; border: 1px solid #91aabd; border-radius: .4rem; padding: .45rem .6rem; color: var(--ink); width: 100%; }
+.discussion-panel > .studio-error { padding: 0 1rem; margin: .65rem 0; }
+@media (max-width: 600px) { .discussion-compose { grid-template-columns: 1fr; } }

@@ -1,99 +1,97 @@
-const { randomUUID } = require('node:crypto');
+const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
-const { Course } = require('../models');
+const { User } = require('../models');
+const { academicWrite, fail } = require('../features/academic/store');
+const { requireDiscussion, allowedRecipients, publicMessage } = require('../features/discussions/store');
+const DiscussionMessage = require('../mongo/models/discussionMessage');
+const { isMongoConnected } = require('../mongo/db');
 
-const NAME_LIMIT = 30;
-const MESSAGE_LIMIT = 500;
+const MESSAGE_LIMIT = 1000;
+const CLIENT_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+function roomName({ groupId, courseId }) {
+  return `group:${groupId}:course:${courseId}`;
+}
 
 function attachChat(server) {
-  const io = new Server(server, {
-    cors: { origin: '*' },
-    maxHttpBufferSize: 8 * 1024,
-  });
+  const io = new Server(server, { cors: { origin: '*' }, maxHttpBufferSize: 8 * 1024 });
 
-  io.use((socket, next) => {
-    const name = socket.handshake.auth?.name;
-    if (typeof name !== 'string' || !name.trim() || name.trim().length > NAME_LIMIT) {
-      return next(new Error(`Укажите имя от 1 до ${NAME_LIMIT} символов`));
-    }
-    socket.data.name = name.trim();
-    return next();
-  });
-
-  function presence(room, name, action) {
-    io.to(room).emit('chat:presence', {
-      id: randomUUID(),
-      name,
-      action,
-      createdAt: new Date().toISOString(),
-    });
-  }
-
-  function reply(ack, result) {
-    if (typeof ack === 'function') ack(result);
-  }
-
-  io.on('connection', (socket) => {
-    socket.on('course:join', async (payload, ack) => {
+  io.use(async (socket, next) => {
+    try {
+      const { token, groupId, courseId } = socket.handshake.auth || {};
+      let claims;
       try {
-        const courseId = Number(payload?.courseId);
-        if (!Number.isSafeInteger(courseId) || courseId <= 0) {
-          return reply(ack, { ok: false, error: 'Некорректный идентификатор курса' });
-        }
-
-        const course = await Course.findByPk(courseId, { attributes: ['id', 'title'] });
-        if (!course) {
-          return reply(ack, { ok: false, error: 'Курс не найден' });
-        }
-        if (!socket.connected) return;
-
-        if (socket.data.room) {
-          await socket.leave(socket.data.room);
-          presence(socket.data.room, socket.data.name, 'leave');
-        }
-
-        const room = `course:${course.id}`;
-        await socket.join(room);
-        socket.data.room = room;
-        socket.data.courseId = course.id;
-        presence(room, socket.data.name, 'join');
-        return reply(ack, { ok: true, course: { id: course.id, title: course.title } });
-      } catch (error) {
-        console.error('Chat room error:', error.message);
-        return reply(ack, { ok: false, error: 'Не удалось открыть обсуждение курса' });
+        claims = jwt.verify(token, process.env.JWT_SECRET);
+      } catch {
+        fail(401, 'Войдите в систему, чтобы открыть обсуждение');
       }
-    });
+      const room = await requireDiscussion(claims.id, groupId, courseId);
+      socket.data.discussion = room;
+      socket.data.userId = claims.id;
+      socket.data.expiresAt = claims.exp * 1000;
+      return next();
+    } catch (error) {
+      return next(new Error(error.status ? error.message : 'Не удалось открыть обсуждение'));
+    }
+  });
 
-    socket.on('chat:send', (payload, ack) => {
-      if (!socket.data.room) {
-        return reply(ack, { ok: false, error: 'Сначала выберите обсуждение курса' });
-      }
+  io.on('connection', async (socket) => {
+    const { discussion, userId, expiresAt } = socket.data;
+    const room = roomName(discussion);
+    const timer = setTimeout(() => socket.disconnect(), Math.max(0, expiresAt - Date.now()));
+    socket.once('disconnect', () => clearTimeout(timer));
+    await socket.join(room);
 
+    socket.on('chat:send', async (payload, ack) => {
+      if (typeof ack !== 'function') return;
       const text = typeof payload?.text === 'string' ? payload.text.trim() : '';
-      if (!text || text.length > MESSAGE_LIMIT) {
-        return reply(ack, { ok: false, error: `Сообщение должно содержать от 1 до ${MESSAGE_LIMIT} символов` });
+      const clientId = payload?.clientId;
+      if (!text || text.length > MESSAGE_LIMIT || typeof clientId !== 'string' || !CLIENT_ID.test(clientId)) {
+        return ack({ ok: false, error: `Введите сообщение длиной до ${MESSAGE_LIMIT} символов` });
       }
-
       const now = Date.now();
-      if (now - (socket.data.lastMessageAt || 0) < 300) {
-        return reply(ack, { ok: false, error: 'Отправляйте сообщения не чаще одного раза в 300 мс' });
+      if (now - (socket.data.lastSend || 0) < 450) {
+        return ack({ ok: false, error: 'Подождите немного перед отправкой' });
       }
-      socket.data.lastMessageAt = now;
+      socket.data.lastSend = now;
 
-      const message = {
-        id: randomUUID(),
-        courseId: socket.data.courseId,
-        author: socket.data.name,
-        text,
-        createdAt: new Date(now).toISOString(),
-      };
-      io.to(socket.data.room).emit('chat:message', message);
-      return reply(ack, { ok: true, id: message.id });
-    });
+      try {
+        const message = await academicWrite(userId, async (transaction, actor) => {
+          if (!socket.connected || expiresAt <= Date.now()) fail(401, 'Войдите в систему снова');
+          const { groupId, courseId } = await requireDiscussion(userId, discussion.groupId, discussion.courseId, transaction);
+          if (!isMongoConnected()) fail(503, 'Сообщения временно недоступны');
+          const key = { groupId, courseId, authorId: userId, clientId };
+          const existing = await DiscussionMessage.findOne(key).maxTimeMS(5000).lean();
+          if (existing) {
+            if (existing.text !== text) fail(409, 'Текст этого сообщения уже изменился. Отправьте его заново');
+            return publicMessage(existing);
+          }
 
-    socket.on('disconnect', () => {
-      if (socket.data.room) presence(socket.data.room, socket.data.name, 'leave');
+          const author = await User.findByPk(userId, { attributes: ['email'], transaction });
+          const saved = await DiscussionMessage.create({
+            ...key, author: author.email.split('@')[0], authorRole: actor.role, text,
+          });
+          const message = publicMessage(saved.toObject());
+
+          // Check membership again before sending to sockets left open during a transfer.
+          const recipients = await io.in(room).fetchSockets();
+          if (recipients.length) {
+            const current = await allowedRecipients(discussion, [...new Set(recipients.map((peer) => peer.data.userId))], transaction);
+            const allowed = new Set(current.map(({ id }) => id));
+            for (const peer of recipients) {
+              if (allowed.has(peer.data.userId) && peer.data.expiresAt > Date.now()) peer.emit('chat:message', message);
+              else peer.disconnect();
+            }
+          }
+          return message;
+        });
+        return ack({ ok: true, message });
+      } catch (error) {
+        if (!error.status) console.error('Discussion send:', error.message);
+        return ack({ ok: false, error: error.status ? error.message : 'Не удалось подтвердить отправку. Попробуйте ещё раз' });
+      }
     });
+    socket.emit('chat:ready');
   });
 
   return io;

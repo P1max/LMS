@@ -6,12 +6,14 @@ const courseRoutes = require('./routes/courseRoutes');
 const learningRoutes = require('./features/learning/routes');
 const materialsRoutes = require('./features/materials/routes');
 const journalRoutes = require('./features/journal/routes');
+const discussionRoutes = require('./features/discussions/routes');
 const academicRoutes = require('./features/academic/routes');
 const userRoutes = require('./routes/userRoutes');
 const mongoCourseRoutes = require('./mongo/routes/courseRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const { sequelize } = require('./models');
 const { connectMongo, isMongoConnected } = require('./mongo/db');
+const DiscussionMessage = require('./mongo/models/discussionMessage');
 const { attachChat } = require('./realtime/chat');
 const { attachLearningUpdates } = require('./realtime/learning');
 
@@ -61,6 +63,7 @@ app.use('/courses', courseRoutes);
 app.use('/learning', learningRoutes);
 app.use('/materials', materialsRoutes);
 app.use('/journal', journalRoutes);
+app.use('/discussions', discussionRoutes);
 app.use('/academic', academicRoutes);
 
 app.use(notFoundHandler);
@@ -76,6 +79,7 @@ async function startServer() {
 
     if (process.env.MONGO_URI) {
       await connectMongo();
+      await DiscussionMessage.init();
     } else {
       console.warn('MONGO_URI is not configured; MongoDB routes are disabled.');
     }
