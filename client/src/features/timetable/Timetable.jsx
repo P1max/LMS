@@ -46,6 +46,8 @@ export default function Timetable({ account }) {
   const height = (lastHour - firstHour) * 60 * pixelsPerMinute;
   const firstDay = days[0];
   const lastDay = days[6];
+  const activeFilters = Object.values(filters).some(Boolean);
+  const cancelled = matching.filter((meeting) => meeting.cancelledAt).length;
 
   function navigate(day) {
     setParams(day ? { week: day } : {});
@@ -96,11 +98,15 @@ export default function Timetable({ account }) {
 
   return <main className="studio-container week-view">
     <header className="week-top">
-      <div><h1>Расписание на неделю</h1>
-        {admin && <p>Перетащите пару на новое время или откройте её карточку.</p>}
+      <div className="week-title">
+        <h1>Расписание на неделю</h1>
+        {week && <p className="week-period">{longDate.formatRange(dateFromDay(firstDay), dateFromDay(lastDay))}</p>}
       </div>
-      {account.role === 'student' ? <Link className="studio-outline" to="/schedule">Список и оценки</Link>
-        : <Link className="studio-outline" to="/journal">Журнал занятий</Link>}
+      <div className="week-hero-actions">
+        {week && <span className="week-zone">{data.zone}</span>}
+        {account.role === 'student' ? <Link className="week-secondary" to="/schedule">Список и оценки <span aria-hidden="true">↗</span></Link>
+          : <Link className="week-secondary" to="/journal">Журнал занятий <span aria-hidden="true">↗</span></Link>}
+      </div>
     </header>
     <section className="week-controls" aria-label="Навигация и фильтры">
       <div className="week-navigation">
@@ -109,8 +115,8 @@ export default function Timetable({ account }) {
           <button type="button" className="studio-outline" onClick={() => navigate(null)}>Сегодня</button>
           <button type="button" className="studio-outline" aria-label="Следующая неделя" disabled={!week || addDays(week, 7) > '9998-12-31'} onClick={() => navigate(addDays(week, 7))}>→</button>
         </div>
-        {week && <h2>{shortDate.format(dateFromDay(firstDay))} — {longDate.format(dateFromDay(lastDay))}</h2>}
-        <label>Перейти к дате<input aria-label="Перейти к дате" type="date" min="1900-01-01" max="9998-12-31"
+        {admin && <p className="week-move-hint">Чтобы перенести пару, перетащите её или откройте карточку.</p>}
+        <label>Перейти к дате<input aria-label="Перейти к дате" type="date" name="week" min="1900-01-01" max="9998-12-31"
           value={week || date || ''} onChange={(event) => { if (event.target.value && event.target.validity.valid) navigate(event.target.value); }} /></label>
       </div>
       <div className="week-filters">
@@ -118,7 +124,7 @@ export default function Timetable({ account }) {
           const options = new Map(meetings.filter((meeting) => meeting[key]).map((meeting) => [String(meeting[key]), meeting[title]]));
           const chosen = filters[key];
           if (chosen?.value && !options.has(chosen.value)) options.set(chosen.value, chosen.label);
-          return <label key={key}><span id={`week-filter-${key}`}>{label}</span><select aria-labelledby={`week-filter-${key}`} value={chosen?.value || ''} onChange={(event) => {
+          return <label key={key}><span id={`week-filter-${key}`}>{label}</span><select name={key} aria-labelledby={`week-filter-${key}`} value={chosen?.value || ''} onChange={(event) => {
             const value = event.target.value;
             setFilters((previous) => ({ ...previous, [key]: value ? { value, label: options.get(value) } : null }));
           }}>
@@ -126,17 +132,22 @@ export default function Timetable({ account }) {
             {Array.from(options).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select></label>;
         })}
-        <label><span id="week-filter-subgroup">Подгруппа</span><select aria-labelledby="week-filter-subgroup" value={filters.subgroup || ''} onChange={(event) => setFilters((previous) => ({ ...previous, subgroup: event.target.value }))}>
+        <label><span id="week-filter-subgroup">Подгруппа</span><select name="subgroup" aria-labelledby="week-filter-subgroup" value={filters.subgroup || ''} onChange={(event) => setFilters((previous) => ({ ...previous, subgroup: event.target.value }))}>
           <option value="">Все</option><option value="1">Первая и общие пары</option><option value="2">Вторая и общие пары</option>
         </select></label>
-        {Object.values(filters).some(Boolean) && <button className="studio-outline" type="button" onClick={() => setFilters({})}>Сбросить</button>}
+        {activeFilters && <button className="studio-outline" type="button" onClick={() => setFilters({})}>Сбросить</button>}
       </div>
     </section>
     {notice && <p role="status" className="week-check-result week-notice">{notice}</p>}
     {loading && <p role="status">Загружаем неделю…</p>}
     {error && <p role="alert" className="studio-error">{error}</p>}
     {data && <>
-      <div className="week-summary"><span>Часовой пояс · {data.zone}</span><span>Пар в сетке · {matching.length}</span></div>
+      <div className="week-summary">
+        <p><strong>{matching.length - cancelled}</strong> запланировано{cancelled > 0 && <> <span aria-hidden="true">·</span> {cancelled} отменено</>}</p>
+        <div className="week-key" aria-label="Обозначения">
+          <span data-audience="all">Общие пары</span><span data-audience="1">Подгруппа 1</span><span data-audience="2">Подгруппа 2</span>
+        </div>
+      </div>
       <div className="week-scroll" role="region" aria-label="Недельная сетка расписания" tabIndex={0}>
         <div className={`week-grid${dragging ? ' week-dragging' : ''}`}
           style={{
@@ -144,28 +155,31 @@ export default function Timetable({ account }) {
             minWidth: `${4 + columns.reduce((total, { lanes }) => total + lanes * 9.75, 0)}rem`,
           }}>
           <div className="week-grid-corner">Время</div>
-          {columns.map(({ day }) => <div key={day} className={`week-day-heading${day === data.today ? ' week-current' : ''}`}>
+          {columns.map(({ day }, index) => <div key={day}
+            className={`week-day-heading${day === data.today ? ' week-current' : ''}`} data-weekend={index >= 5 || undefined}
+            aria-current={day === data.today ? 'date' : undefined}>
             <span>{dayName.format(dateFromDay(day))}</span><time dateTime={day}>{shortDate.format(dateFromDay(day))}</time>
           </div>)}
           <div className="week-axis" aria-hidden="true" style={{ height }}>
             {Array.from({ length: lastHour - firstHour }, (_, index) =>
               <span key={index} style={{ top: index * 60 * pixelsPerMinute }}>{clock((firstHour + index) * 60)}</span>)}
           </div>
-          {columns.map(({ day, cards: lessons, lanes }) => <section className="week-day" key={day}
+          {columns.map(({ day, cards: lessons, lanes }, index) => <section className="week-day" key={day}
+            data-weekend={index >= 5 || undefined}
             aria-label={longDate.format(dateFromDay(day))} style={{ height, '--week-hour': `${60 * pixelsPerMinute}px` }}
             onDragOver={(event) => dragOver(event, day)} onDrop={(event) => drop(event, day)}>
-            {!lessons.length && <p className="week-free">Нет пар</p>}
+            {!lessons.length && <p className="week-free">{activeFilters ? 'Нет совпадений' : 'Нет пар'}</p>}
             {lessons.map(({ meeting, from, visualEnd, lane, continuation }) => {
               const time = campusInputDate(meeting.startsAt, data.zone).slice(11);
               const movable = admin && !meeting.cancelledAt && !continuation;
               return <button type="button" key={meeting.id} draggable={movable}
-                className={`week-card${meeting.cancelledAt ? ' week-card-cancelled' : ''}`}
+                className={`week-card${meeting.cancelledAt ? ' week-card-cancelled' : ''}`} data-audience={meeting.subgroup ?? 'all'}
                 aria-label={`${meeting.title}, ${continuation ? 'продолжение' : time}, ${meeting.room}${meeting.cancelledAt ? ', отменена' : ''}`}
                 onClick={() => setSelection({ meeting })} onDragStart={movable ? (event) => dragStart(event, meeting) : undefined}
                 onDragEnd={movable ? dragEnd : undefined}
                 style={{ top: (from - firstMinute) * pixelsPerMinute, height: (visualEnd - from) * pixelsPerMinute,
                   left: `calc(${100 * lane / lanes}% + 2px)`, width: `calc(${100 / lanes}% - 4px)` }}>
-                <span>{meeting.cancelledAt ? 'Отменена' : continuation ? 'Продолжение' : time}</span>
+                <span>{continuation ? 'Продолжение' : time}{meeting.cancelledAt && ' · отменена'}</span>
                 <strong>{meeting.title}</strong>
                 <small>{meeting.groupName}{meeting.subgroup && ` · п/г ${meeting.subgroup}`}</small>
                 <small>{meeting.room}</small>

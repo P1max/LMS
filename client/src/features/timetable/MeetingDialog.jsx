@@ -65,9 +65,9 @@ export default function MeetingDialog({ selection, account, zone, onClose, onMov
       <div><dt>Аудитория</dt><dd>{meeting.room}</dd></div>
     </dl>
     {meeting.cancelledAt && <p className="studio-error">Пара отменена</p>}
-    {canMove && <form className="week-move-form" onSubmit={check}>
+    {canMove && <form className="week-move-form" onSubmit={check} aria-busy={busy}>
       <h3>Перенос пары</h3>
-      <label>Новое начало ({zone})<input type="datetime-local" required max="9998-12-31T23:59" min="1900-01-01T00:00"
+      <label>Новое начало ({zone})<input type="datetime-local" name="startsAt" required max="9998-12-31T23:59" min="1900-01-01T00:00"
         value={next} disabled={busy} onChange={(event) => { setNext(event.target.value); setPreview(null); setError(''); }} /></label>
       {error && <p role="alert" className="studio-error">{error}</p>}
       {preview?.preview && <p role="status" className="week-check-result">

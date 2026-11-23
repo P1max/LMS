@@ -158,15 +158,15 @@ export default function Studio() {
   return (
     <NotificationsProvider accountId={account?.role === 'student' ? account.id : null}>
       <div className="studio">
+        <a className="studio-skip" href="#studio-content">К основному содержанию</a>
         <header className="studio-top">
-          <Link className="studio-brand" to="/">Семестр</Link>
+          <Link className="studio-brand" to="/"><span className="studio-mark" aria-hidden="true"><i /><i /><i /></span>Семестр</Link>
           <nav aria-label="Главное меню">
             {account?.role === 'student' && <NavLink to="/student">Мой кабинет</NavLink>}
+            {account && <NavLink to="/schedule/week">Неделя</NavLink>}
             <NavLink end to="/catalog">Каталог</NavLink>
-            {account?.role === 'student' && <NavLink to="/schedule">Моё расписание</NavLink>}
             {account?.role === 'student' && <NotificationsLink />}
             {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
-            {account && <NavLink to="/schedule/week">Неделя</NavLink>}
             {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
             {account?.role === 'admin' && <NavLink to="/academic">Группы и доступ</NavLink>}
             {account?.role === 'admin' && <NavLink to="/facilities">Аудитории</NavLink>}
@@ -174,43 +174,45 @@ export default function Studio() {
             {account?.role === 'admin' && <NavLink to="/manage">Курсы и настройки</NavLink>}
           </nav>
           <div className="studio-account">{account ? (
-            <><Link to="/profile" className="account-profile-link"><Avatar name={account.displayName || account.email} src={avatar} />
+            <><Link to="/profile" className="account-profile-link" aria-label="Мой профиль"><Avatar name={account.displayName || account.email} src={avatar} />
               <span title={account.displayName || account.email}>Мой профиль</span></Link><button onClick={logout}>Выйти</button></>
           ) : <Link to="/login">Войти</Link>}</div>
         </header>
-        <Routes>
-          <Route path="/" element={account?.role === 'student' ? <Navigate to="/student" replace /> : <Navigate to="/catalog" replace />} />
-          <Route path="/catalog" element={<Catalog account={account} />} />
-          <Route path="/student" element={profileLoading ? loadingView : !account
-            ? <Navigate to="/login" state={{ next: '/student' }} replace />
-            : account.role === 'student' ? <StudentDashboard account={account} /> : <Navigate to="/catalog" replace />} />
-          <Route path="/courses/:courseId" element={<CourseRoute account={account} />} />
-          <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
-          <Route path="/login" element={<AccessForm onAccess={acceptAccess} passwordUpdated={passwordUpdated} />} />
-          <Route path="/register" element={<EmailAccess key="register" onAccess={acceptAccess} />} />
-          <Route path="/accept-invitation" element={<AcceptTeacherInvite />} />
-          <Route path="/recovery" element={<EmailAccess key="recovery" recovery onAccess={passwordChanged} />} />
-          <Route path="/profile" element={profileLoading ? loadingView : account ? <Profile key={account.id}
-            account={account} avatar={avatar} onPasswordChanged={passwordChanged} onUpdate={(changes) => setAccount((current) => current && { ...current, ...changes })} />
-            : <Navigate to="/login" state={{ next: '/profile' }} replace />} />
-          <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
-          <Route path="/schedule/week" element={profileLoading ? loadingView : account ? <Timetable key={account.id} account={account} />
-            : <Navigate to="/login" state={{ next: location.pathname + location.search }} replace />} />
-          <Route path="/notifications" element={profileLoading ? loadingView : account?.role === 'student'
-            ? <Notifications key={account.id} /> : <Navigate to="/" replace />} />
-          <Route path="/journal" element={profileLoading ? loadingView : canOpenJournal ? <Journal account={account} /> : <Navigate to="/" replace />} />
-          <Route path="/journal/:meetingId" element={profileLoading ? loadingView : canOpenJournal ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
-          <Route path="/discussions" element={account ? <Discussions account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
-          <Route path="/discussions/groups/:groupId/courses/:courseId" element={account ? <DiscussionRoom account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
-          <Route path="/materials" element={profileLoading ? loadingView : canEditMaterials ? <Materials account={account} /> : <Navigate to="/" replace />} />
-          <Route path="/materials/groups/:groupId/courses/:courseId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsProgram account={account} /> : <Navigate to="/" replace />} />
-          <Route path="/materials/groups/:groupId/courses/:courseId/lessons/:lessonId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsEditor account={account} /> : <Navigate to="/" replace />} />
-          <Route path="/academic" element={profileLoading ? loadingView : account?.role === 'admin' ? <AcademicAdmin account={account} /> : <Navigate to="/" replace />} />
-          <Route path="/planning" element={profileLoading ? loadingView : account?.role === 'admin' ? <Planning account={account} /> : <Navigate to="/catalog" replace />} />
-          <Route path="/facilities" element={profileLoading ? loadingView : account?.role === 'admin' ? <Facilities account={account} /> : <Navigate to="/catalog" replace />} />
-          <Route path="/manage" element={profileLoading ? loadingView : account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
-          <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/catalog">Перейти в каталог</Link></main>} />
-        </Routes>
+        <div id="studio-content" tabIndex={-1}>
+          <Routes>
+            <Route path="/" element={account?.role === 'student' ? <Navigate to="/student" replace /> : <Navigate to="/catalog" replace />} />
+            <Route path="/catalog" element={<Catalog account={account} />} />
+            <Route path="/student" element={profileLoading ? loadingView : !account
+              ? <Navigate to="/login" state={{ next: '/student' }} replace />
+              : account.role === 'student' ? <StudentDashboard account={account} /> : <Navigate to="/catalog" replace />} />
+            <Route path="/courses/:courseId" element={<CourseRoute account={account} />} />
+            <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
+            <Route path="/login" element={<AccessForm onAccess={acceptAccess} passwordUpdated={passwordUpdated} />} />
+            <Route path="/register" element={<EmailAccess key="register" onAccess={acceptAccess} />} />
+            <Route path="/accept-invitation" element={<AcceptTeacherInvite />} />
+            <Route path="/recovery" element={<EmailAccess key="recovery" recovery onAccess={passwordChanged} />} />
+            <Route path="/profile" element={profileLoading ? loadingView : account ? <Profile key={account.id}
+              account={account} avatar={avatar} onPasswordChanged={passwordChanged} onUpdate={(changes) => setAccount((current) => current && { ...current, ...changes })} />
+              : <Navigate to="/login" state={{ next: '/profile' }} replace />} />
+            <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
+            <Route path="/schedule/week" element={profileLoading ? loadingView : account ? <Timetable key={account.id} account={account} />
+              : <Navigate to="/login" state={{ next: location.pathname + location.search }} replace />} />
+            <Route path="/notifications" element={profileLoading ? loadingView : account?.role === 'student'
+              ? <Notifications key={account.id} /> : <Navigate to="/" replace />} />
+            <Route path="/journal" element={profileLoading ? loadingView : canOpenJournal ? <Journal account={account} /> : <Navigate to="/" replace />} />
+            <Route path="/journal/:meetingId" element={profileLoading ? loadingView : canOpenJournal ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
+            <Route path="/discussions" element={account ? <Discussions account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
+            <Route path="/discussions/groups/:groupId/courses/:courseId" element={account ? <DiscussionRoom account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
+            <Route path="/materials" element={profileLoading ? loadingView : canEditMaterials ? <Materials account={account} /> : <Navigate to="/" replace />} />
+            <Route path="/materials/groups/:groupId/courses/:courseId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsProgram account={account} /> : <Navigate to="/" replace />} />
+            <Route path="/materials/groups/:groupId/courses/:courseId/lessons/:lessonId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsEditor account={account} /> : <Navigate to="/" replace />} />
+            <Route path="/academic" element={profileLoading ? loadingView : account?.role === 'admin' ? <AcademicAdmin account={account} /> : <Navigate to="/" replace />} />
+            <Route path="/planning" element={profileLoading ? loadingView : account?.role === 'admin' ? <Planning account={account} /> : <Navigate to="/catalog" replace />} />
+            <Route path="/facilities" element={profileLoading ? loadingView : account?.role === 'admin' ? <Facilities account={account} /> : <Navigate to="/catalog" replace />} />
+            <Route path="/manage" element={profileLoading ? loadingView : account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
+            <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/catalog">Перейти в каталог</Link></main>} />
+          </Routes>
+        </div>
       </div>
     </NotificationsProvider>
   );

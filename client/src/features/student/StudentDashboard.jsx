@@ -68,7 +68,7 @@ function Absences({ data }) {
 
 function StudentGlance({ data }) {
   const next = data.upcoming[0];
-  return <nav className="student-glance" aria-label="Сводка за день">
+  return <nav className="student-glance" aria-label="Краткая сводка">
     <a href="#student-upcoming"><span>Ближайшая пара</span><strong>{next ? format(clock, next.startsAt) : '—'}</strong>
       {next && <small>{format(shortDate, next.startsAt)}</small>}</a>
     <a href="#student-grades"><span>Свежая оценка</span><strong>{data.grades[0]?.grade ?? '—'}</strong></a>
@@ -99,7 +99,10 @@ export default function StudentDashboard({ account }) {
         <h1>Личный кабинет</h1>
         {account.displayName && <p>{account.displayName}</p>}
       </div>
-      <span>{account.groupName ? `Группа ${account.groupName}${account.subgroup ? ` · подгруппа ${account.subgroup}` : ''}` : 'Учебная группа не назначена'}</span>
+      <div className="student-home-actions">
+        {account.groupName && <span>Группа {account.groupName}{account.subgroup && ` · подгруппа ${account.subgroup}`}</span>}
+        <Link to="/schedule/week">Открыть неделю <span aria-hidden="true">↗</span></Link>
+      </div>
     </header>
     {loading && !data && <p role="status">Загружаем расписание и журнал…</p>}
     {error && <div className="student-load-error" role="alert">
