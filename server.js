@@ -5,6 +5,7 @@ const authRoutes = require('./routes/auth');
 const courseRoutes = require('./routes/courseRoutes');
 const learningRoutes = require('./features/learning/routes');
 const journalRoutes = require('./features/journal/routes');
+const academicRoutes = require('./features/academic/routes');
 const userRoutes = require('./routes/userRoutes');
 const mongoCourseRoutes = require('./mongo/routes/courseRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
@@ -18,6 +19,11 @@ const server = http.createServer(app);
 const io = attachChat(server);
 const updates = attachLearningUpdates(io);
 app.locals.notifyProgress = (courseId) => updates.emit('progress:changed', { courseId });
+app.locals.revokeLearningAccess = (userId) => {
+  for (const socket of updates.sockets.values()) {
+    if (socket.data.userId === userId) socket.disconnect();
+  }
+};
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
@@ -53,6 +59,7 @@ app.get('/', (req, res) => {
 app.use('/courses', courseRoutes);
 app.use('/learning', learningRoutes);
 app.use('/journal', journalRoutes);
+app.use('/academic', academicRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

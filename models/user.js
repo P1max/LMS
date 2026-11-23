@@ -20,12 +20,13 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: false,
       },
+      groupId: { type: DataTypes.INTEGER, allowNull: true },
       role: {
         type: DataTypes.STRING,
         allowNull: false,
         defaultValue: 'student',
         validate: {
-          isIn: [['student', 'admin']],
+          isIn: [['student', 'teacher', 'admin']],
         },
       },
     },

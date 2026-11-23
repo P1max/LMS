@@ -1,18 +1,18 @@
 const { User } = require('../models');
+const { rows } = require('../features/academic/store');
 
-const PUBLIC_USER_ATTRIBUTES = ['id', 'email', 'role', 'createdAt', 'updatedAt'];
+const PUBLIC_USER_ATTRIBUTES = ['id', 'email', 'role', 'groupId', 'createdAt', 'updatedAt'];
 
 async function getProfile(req, res, next) {
   try {
-    const user = await User.findByPk(req.user.id, {
-      attributes: PUBLIC_USER_ATTRIBUTES,
-    });
-
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    return res.status(200).json({ data: user });
+    const [user] = await rows(`
+      SELECT student.id, student.email, student.role, student."groupId", student."createdAt", student."updatedAt",
+        academic_group.name AS "groupName", COALESCE(academic_group."leaderId" = student.id, false) AS "isGroupLeader"
+      FROM "Users" student LEFT JOIN "AcademicGroups" academic_group ON academic_group.id = student."groupId"
+      WHERE student.id = :id
+    `, { id: req.user.id });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    return res.json({ data: user });
   } catch (error) {
     return next(error);
   }

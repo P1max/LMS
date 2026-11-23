@@ -1,0 +1,128 @@
+const express = require('express');
+const { authenticate, isAdmin } = require('../../middleware/auth');
+const { validId, fail, rows, academicWrite } = require('./store');
+
+const router = express.Router();
+router.use(authenticate, isAdmin);
+
+function asAdmin(userId, work) {
+  return academicWrite(userId, (transaction, actor) => {
+    if (actor.role !== 'admin') fail(403, 'Доступно администратору');
+    return work(transaction);
+  });
+}
+
+router.get('/groups', async (_req, res) => {
+  const [groups, assignments] = await Promise.all([
+    rows('SELECT id, name, "leaderId" FROM "AcademicGroups" ORDER BY name'),
+    rows(`SELECT "groupId", "courseId", "teacherId" FROM "TeachingAssignments" ORDER BY "courseId"`),
+  ]);
+  res.json({ data: { groups, assignments } });
+});
+
+function groupName(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (!name || name.length > 60) fail(400, 'Введите название группы длиной до 60 символов');
+  return name;
+}
+
+async function ensureUniqueName(name, id, transaction) {
+  const [duplicate] = await rows(`SELECT id FROM "AcademicGroups" WHERE lower(name) = lower(:name)
+    AND id <> :id`, { name, id }, transaction);
+  if (duplicate) fail(409, 'Группа с таким названием уже существует');
+}
+
+router.post('/groups', async (req, res) => {
+  const name = groupName(req.body?.name);
+  const group = await asAdmin(req.user.id, async (transaction) => {
+    await ensureUniqueName(name, 0, transaction);
+    const [created] = await rows('INSERT INTO "AcademicGroups" (name) VALUES (:name) RETURNING *', { name }, transaction);
+    return created;
+  });
+  res.status(201).json({ data: group });
+});
+
+router.put('/groups/:groupId', async (req, res) => {
+  const { groupId } = req.params;
+  const { leaderId } = req.body ?? {};
+  const name = groupName(req.body?.name);
+  if (!validId(groupId) || (leaderId !== null && !validId(leaderId))) fail(400, 'Проверьте группу и старосту');
+  const group = await asAdmin(req.user.id, async (transaction) => {
+    await ensureUniqueName(name, groupId, transaction);
+    if (leaderId !== null) {
+      const [leader] = await rows(`SELECT id FROM "Users" WHERE id = :leaderId AND "groupId" = :groupId AND role = 'student'`,
+        { leaderId, groupId }, transaction);
+      if (!leader) fail(409, 'Староста должен учиться в этой группе');
+    }
+    const [updated] = await rows(`UPDATE "AcademicGroups" SET name = :name, "leaderId" = :leaderId
+      WHERE id = :groupId RETURNING *`, { groupId, name, leaderId }, transaction);
+    if (!updated) fail(404, 'Группа не найдена');
+    return updated;
+  });
+  res.json({ data: group });
+});
+
+router.put('/users/:userId', async (req, res) => {
+  const { userId } = req.params;
+  const { role, groupId } = req.body ?? {};
+  if (!validId(userId) || !['student', 'teacher', 'admin'].includes(role) ||
+      (groupId !== null && (role !== 'student' || !validId(groupId)))) fail(400, 'Проверьте роль и группу');
+  const user = await asAdmin(req.user.id, async (transaction) => {
+    if (Number(userId) === req.user.id && role !== 'admin') fail(409, 'Нельзя снять роль со своего аккаунта');
+    const [current] = await rows('SELECT id, role, "groupId" FROM "Users" WHERE id = :userId', { userId }, transaction);
+    if (!current) fail(404, 'Пользователь не найден');
+    if (groupId !== null) {
+      const [group] = await rows('SELECT id FROM "AcademicGroups" WHERE id = :groupId', { groupId }, transaction);
+      if (!group) fail(404, 'Группа не найдена');
+    }
+    if (current.role === 'teacher' && role !== 'teacher') {
+      const [assignment] = await rows('SELECT 1 FROM "TeachingAssignments" WHERE "teacherId" = :userId LIMIT 1', { userId }, transaction);
+      if (assignment) fail(409, 'Сначала снимите назначения преподавателя');
+    }
+    if (role !== 'student' || current.groupId !== (groupId === null ? null : Number(groupId))) {
+      await rows('UPDATE "AcademicGroups" SET "leaderId" = NULL WHERE "leaderId" = :userId', { userId }, transaction);
+    }
+    const [updated] = await rows(`UPDATE "Users" SET role = :role, "groupId" = :groupId, "updatedAt" = now()
+      WHERE id = :userId RETURNING id, email, role, "groupId"`, { userId, role, groupId }, transaction);
+    return updated;
+  });
+  if (user.role !== 'admin') req.app.locals.revokeLearningAccess(user.id);
+  res.json({ data: user });
+});
+
+router.put('/groups/:groupId/assignments/:courseId', async (req, res) => {
+  const { groupId, courseId } = req.params;
+  const { teacherId } = req.body ?? {};
+  if (!validId(groupId) || !validId(courseId) || (teacherId !== null && !validId(teacherId))) {
+    fail(400, 'Проверьте группу, курс и преподавателя');
+  }
+  const fields = { groupId, courseId, teacherId };
+  await asAdmin(req.user.id, async (transaction) => {
+    const [target] = await rows(`SELECT course.id FROM "Courses" course CROSS JOIN "AcademicGroups" academic_group
+      WHERE course.id = :courseId AND academic_group.id = :groupId`, fields, transaction);
+    if (!target) fail(404, 'Курс или группа не найдены');
+    if (teacherId === null) {
+      await rows(`DELETE FROM "TeachingAssignments" WHERE "groupId" = :groupId AND "courseId" = :courseId`, fields, transaction);
+      return;
+    }
+    const [teacher] = await rows(`SELECT id FROM "Users" WHERE id = :teacherId AND role = 'teacher'`, fields, transaction);
+    if (!teacher) fail(409, 'Выберите пользователя с ролью преподавателя');
+    const [conflict] = await rows(`
+      SELECT other.title FROM "ClassMeetings" target
+      JOIN "ClassMeetings" other ON other.id <> target.id
+        AND other."startsAt" < target."startsAt" + make_interval(mins => target."durationMinutes")
+        AND target."startsAt" < other."startsAt" + make_interval(mins => other."durationMinutes")
+      JOIN "TeachingAssignments" assignment ON assignment."groupId" = other."groupId" AND assignment."courseId" = other."courseId"
+      WHERE target."groupId" = :groupId AND target."courseId" = :courseId
+        AND assignment."teacherId" = :teacherId AND target."cancelledAt" IS NULL AND other."cancelledAt" IS NULL
+        AND target."startsAt" + make_interval(mins => target."durationMinutes") > now()
+      LIMIT 1
+    `, fields, transaction);
+    if (conflict) fail(409, `У преподавателя уже есть занятие «${conflict.title}» в это время`);
+    await rows(`INSERT INTO "TeachingAssignments" ("groupId", "courseId", "teacherId") VALUES (:groupId, :courseId, :teacherId)
+      ON CONFLICT ("groupId", "courseId") DO UPDATE SET "teacherId" = EXCLUDED."teacherId"`, fields, transaction);
+  });
+  res.json({ data: { groupId: Number(groupId), courseId: Number(courseId), teacherId } });
+});
+
+module.exports = router;

@@ -172,6 +172,9 @@ async function deleteCourse(req, res, next) {
 
     return res.status(204).send();
   } catch (error) {
+    if (error.name === 'SequelizeForeignKeyConstraintError' && error.parent?.constraint === 'ClassMeetings_courseId_fkey') {
+      return res.status(409).json({ error: 'У курса есть занятия в расписании. Архивируйте курс, чтобы сохранить журнал.' });
+    }
     return next(error);
   }
 }

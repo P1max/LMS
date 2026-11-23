@@ -7,6 +7,7 @@ function publicUser(user) {
     id: user.id,
     email: user.email,
     role: user.role,
+    groupId: user.groupId,
   };
 }
 
