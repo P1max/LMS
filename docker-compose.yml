@@ -27,6 +27,8 @@ services:
 
   backend:
     build: .
+    volumes:
+      - requestlogs:/app/logs
     ports:
       - "127.0.0.1:${BACKEND_PORT:-5001}:3000"
     environment:
@@ -65,3 +67,4 @@ services:
 volumes:
   pgdata:
   mongodata:
+  requestlogs:

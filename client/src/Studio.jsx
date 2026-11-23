@@ -6,6 +6,7 @@ import CourseManagement from './features/management/CourseManagement.jsx';
 import { Discussions, DiscussionRoom } from './features/discussions/Discussions.jsx';
 import { Journal, MeetingJournal, Schedule } from './features/journal/Journal.jsx';
 import { Materials, MaterialsProgram, MaterialsEditor } from './features/materials/Materials.jsx';
+import { Notifications, NotificationsLink, NotificationsProvider } from './features/notifications/Notifications.jsx';
 import Catalog from './features/learning/Catalog.jsx';
 import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
 import './studio.css';
@@ -121,40 +122,45 @@ export default function Studio() {
 
   const loadingView = <main className="studio-container"><p role="status">Проверяем доступ…</p></main>;
   return (
-    <div className="studio">
-      <header className="studio-top">
-        <Link className="studio-brand" to="/">Семестр</Link>
-        <nav aria-label="Главное меню">
-          <NavLink end to="/">Каталог</NavLink>
-          {account?.role === 'student' && <NavLink to="/schedule">Моё расписание</NavLink>}
-          {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
-          {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
-          {account?.role === 'admin' && <NavLink to="/academic">Группы и доступ</NavLink>}
-          <NavLink to="/discussions">Обсуждения</NavLink>
-          {account?.role === 'admin' && <NavLink to="/manage">Курсы и настройки</NavLink>}
-        </nav>
-        <div className="studio-account">{account ? (
-          <><span title={account.email}>{account.email}</span><button onClick={logout}>Выйти</button></>
-        ) : <Link to="/login">Войти</Link>}</div>
-      </header>
-      <Routes>
-        <Route path="/" element={<Catalog account={account} />} />
-        <Route path="/courses/:courseId" element={<CourseRoute account={account} />} />
-        <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
-        <Route path="/login" element={<AccessForm key="login" kind="login" onAccess={acceptAccess} />} />
-        <Route path="/register" element={<AccessForm key="register" kind="register" onAccess={acceptAccess} />} />
-        <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
-        <Route path="/journal" element={profileLoading ? loadingView : canOpenJournal ? <Journal account={account} /> : <Navigate to="/" replace />} />
-        <Route path="/journal/:meetingId" element={profileLoading ? loadingView : canOpenJournal ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
-        <Route path="/discussions" element={account ? <Discussions account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
-        <Route path="/discussions/groups/:groupId/courses/:courseId" element={account ? <DiscussionRoom account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
-        <Route path="/materials" element={profileLoading ? loadingView : canEditMaterials ? <Materials account={account} /> : <Navigate to="/" replace />} />
-        <Route path="/materials/groups/:groupId/courses/:courseId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsProgram account={account} /> : <Navigate to="/" replace />} />
-        <Route path="/materials/groups/:groupId/courses/:courseId/lessons/:lessonId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsEditor account={account} /> : <Navigate to="/" replace />} />
-        <Route path="/academic" element={profileLoading ? loadingView : account?.role === 'admin' ? <AcademicAdmin account={account} /> : <Navigate to="/" replace />} />
-        <Route path="/manage" element={profileLoading ? loadingView : account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
-        <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/">Перейти в каталог</Link></main>} />
-      </Routes>
-    </div>
+    <NotificationsProvider accountId={account?.role === 'student' ? account.id : null}>
+      <div className="studio">
+        <header className="studio-top">
+          <Link className="studio-brand" to="/">Семестр</Link>
+          <nav aria-label="Главное меню">
+            <NavLink end to="/">Каталог</NavLink>
+            {account?.role === 'student' && <NavLink to="/schedule">Моё расписание</NavLink>}
+            {account?.role === 'student' && <NotificationsLink />}
+            {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
+            {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
+            {account?.role === 'admin' && <NavLink to="/academic">Группы и доступ</NavLink>}
+            <NavLink to="/discussions">Обсуждения</NavLink>
+            {account?.role === 'admin' && <NavLink to="/manage">Курсы и настройки</NavLink>}
+          </nav>
+          <div className="studio-account">{account ? (
+            <><span title={account.email}>{account.email}</span><button onClick={logout}>Выйти</button></>
+          ) : <Link to="/login">Войти</Link>}</div>
+        </header>
+        <Routes>
+          <Route path="/" element={<Catalog account={account} />} />
+          <Route path="/courses/:courseId" element={<CourseRoute account={account} />} />
+          <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
+          <Route path="/login" element={<AccessForm key="login" kind="login" onAccess={acceptAccess} />} />
+          <Route path="/register" element={<AccessForm key="register" kind="register" onAccess={acceptAccess} />} />
+          <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
+          <Route path="/notifications" element={profileLoading ? loadingView : account?.role === 'student'
+            ? <Notifications key={account.id} /> : <Navigate to="/" replace />} />
+          <Route path="/journal" element={profileLoading ? loadingView : canOpenJournal ? <Journal account={account} /> : <Navigate to="/" replace />} />
+          <Route path="/journal/:meetingId" element={profileLoading ? loadingView : canOpenJournal ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
+          <Route path="/discussions" element={account ? <Discussions account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
+          <Route path="/discussions/groups/:groupId/courses/:courseId" element={account ? <DiscussionRoom account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
+          <Route path="/materials" element={profileLoading ? loadingView : canEditMaterials ? <Materials account={account} /> : <Navigate to="/" replace />} />
+          <Route path="/materials/groups/:groupId/courses/:courseId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsProgram account={account} /> : <Navigate to="/" replace />} />
+          <Route path="/materials/groups/:groupId/courses/:courseId/lessons/:lessonId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsEditor account={account} /> : <Navigate to="/" replace />} />
+          <Route path="/academic" element={profileLoading ? loadingView : account?.role === 'admin' ? <AcademicAdmin account={account} /> : <Navigate to="/" replace />} />
+          <Route path="/manage" element={profileLoading ? loadingView : account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
+          <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/">Перейти в каталог</Link></main>} />
+        </Routes>
+      </div>
+    </NotificationsProvider>
   );
 }

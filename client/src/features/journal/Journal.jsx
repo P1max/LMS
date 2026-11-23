@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
 import { useResource } from '../../useResource.js';
 
@@ -12,13 +12,18 @@ const showDate = (value) => dateLabel.format(new Date(value));
 
 export function Schedule({ account }) {
   const { data, loading, error } = useResource('/journal/schedule', 0, account.id);
+  const [params] = useSearchParams();
+  const meetingId = params.get('meeting');
+  const meetings = meetingId ? data?.filter(({ id }) => String(id) === meetingId) : data;
   return <main className="studio-container">
     <h1>Моё расписание</h1>
     <p>{account.groupName ? `Группа ${account.groupName}. Посещаемость и оценки отображаются рядом с занятиями.` : 'Расписание учебных занятий и ваши отметки.'}</p>
     {loading && <p role="status">Загружаем расписание…</p>}
     {error && <p role="alert">{error}</p>}
-    {data?.length === 0 && <p>Пока нет занятий.{!account.groupName && ' Учебную группу назначает администратор.'}</p>}
-    {!!data?.length && <MeetingList meetings={data} />}
+    {meetingId && <p><Link to="/schedule">Показать все занятия</Link></p>}
+    {meetingId && meetings?.length === 0 && <p>Занятие недоступно в вашем расписании.</p>}
+    {!meetingId && data?.length === 0 && <p>Пока нет занятий.{!account.groupName && ' Учебную группу назначает администратор.'}</p>}
+    {!!meetings?.length && <MeetingList meetings={meetings} />}
   </main>;
 }
 

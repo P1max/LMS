@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Каталог курсов — Семестр</title>
+  <style>
+    body { max-width: 51rem; margin: 3rem auto; padding: 0 1.25rem; color: #163047; font: 1rem/1.55 system-ui, sans-serif; }
+    header { border-bottom: 2px solid; padding-bottom: 1rem; }
+    main, article { overflow-wrap: anywhere; }
+    article { break-inside: avoid; border-bottom: 1px solid #cddce6; padding: 1rem 0; }
+    h1, h2, p { margin: 0 0 .5rem; }
+    a { color: #135a83; }
+    @media print { body { margin: 0; padding: 0; color: black; } nav { display: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <nav><a href="/">Семестр</a></nav>
+    <h1>Каталог курсов</h1>
+    <p>Версия для печати</p>
+  </header>
+  <main>
+    <% if (!courses.length) { %>
+      <p>Опубликованных курсов пока нет.</p>
+    <% } %>
+    <% for (const course of courses) { %>
+      <article>
+        <h2><%= course.title %></h2>
+        <p><%= course.teacher %> · <%= course.durationHours %> ч.</p>
+        <p><%= course.description %></p>
+      </article>
+    <% } %>
+  </main>
+</body>
+</html>

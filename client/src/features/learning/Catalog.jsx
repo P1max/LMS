@@ -16,8 +16,11 @@ export default function Catalog({ account }) {
       </div>
       <section className="catalog-list" aria-label="Опубликованные курсы">
         <div className="catalog-tools">
-          <h2>Опубликованные курсы</h2>
-          <input type="search" aria-label="Поиск курсов" placeholder="Название или преподаватель" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <div>
+            <h2>Опубликованные курсы</h2>
+            <a href="/catalog/print">Версия для печати</a>
+          </div>
+          <input type="search" maxLength={120} aria-label="Поиск курсов" placeholder="Название или преподаватель" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
         {loading && <p role="status">Загружаем каталог…</p>}
         {error && <p role="alert">{error}</p>}

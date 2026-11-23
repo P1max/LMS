@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { getApiError, getData } from '../../api.js';
+import DiscussionInsights from './DiscussionInsights.jsx';
 import { useResource } from '../../useResource.js';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000';
@@ -34,7 +35,9 @@ function mergeMessages(current, additional) {
 
 function Room({ account, room }) {
   const { groupId, groupName, courseId, courseTitle } = room;
-  const path = `${roomPath(groupId, courseId)}/messages`;
+  const base = roomPath(groupId, courseId);
+  const path = `${base}/messages`;
+  const topics = useResource(`${base}/lessons`, 0, account.id);
   const [connection, setConnection] = useState('Подключаемся…');
   const [connected, setConnected] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -42,6 +45,8 @@ function Room({ account, room }) {
   const [loading, setLoading] = useState(true);
   const [olderBusy, setOlderBusy] = useState(false);
   const [text, setText] = useState('');
+  const [lessonId, setLessonId] = useState('');
+  const [insightsRevision, setInsightsRevision] = useState(0);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const [historyError, setHistoryError] = useState('');
@@ -82,6 +87,7 @@ function Room({ account, room }) {
       }
     });
     socket.on('chat:message', (message) => {
+      if (message.lessonId) setInsightsRevision((current) => current + 1);
       const list = listRef.current;
       if (list && list.scrollHeight - list.scrollTop - list.clientHeight < 80 && scroll.current !== 'anchor') scroll.current = 'end';
       setMessages((current) => mergeMessages(current, [message]));
@@ -140,7 +146,10 @@ function Room({ account, room }) {
     const socket = socketRef.current;
     const message = text.trim();
     if (!socket?.connected || !connected || !message || sending) return;
-    if (pendingRef.current?.text !== message) pendingRef.current = { text: message, clientId: crypto.randomUUID() };
+    const selectedLesson = lessonId ? Number(lessonId) : null;
+    if (pendingRef.current?.text !== message || pendingRef.current.lessonId !== selectedLesson) {
+      pendingRef.current = { text: message, lessonId: selectedLesson, clientId: crypto.randomUUID() };
+    }
     setSending(true);
     setSendError('');
     socket.timeout(7000).emit('chat:send', pendingRef.current, (timeoutError, result) => {
@@ -160,6 +169,7 @@ function Room({ account, room }) {
   return <main className="studio-container">
     <Link to="/discussions">Все обсуждения</Link>
     <header className="workspace-heading"><h1>{courseTitle}</h1><p>Обсуждение группы {groupName}</p></header>
+    {account.role !== 'student' && <DiscussionInsights path={`${base}/insights`} revision={insightsRevision} accountId={account.id} />}
     <section className="discussion-panel">
       <div className="discussion-toolbar">
         <p role="status">{connection}</p>
@@ -175,10 +185,20 @@ function Room({ account, room }) {
           <div className="discussion-byline"><strong>{message.authorId === account.id ? 'Вы' : message.author}</strong>
             {roleLabels[message.authorRole] && <span>{roleLabels[message.authorRole]}</span>}
             <time dateTime={message.createdAt}>{when.format(new Date(message.createdAt))}</time></div>
+          {message.lessonId && <span className="discussion-topic">
+            Вопрос по занятию · {topics.data?.find((topic) => topic.id === message.lessonId)?.title || 'Занятие'}
+          </span>}
           <p>{message.text}</p>
         </li>)}
       </ol>
       <form className="discussion-compose" onSubmit={send}>
+        {account.role === 'student' && !!topics.data?.length && <label className="discussion-topic-select">
+          Тема сообщения
+          <select value={lessonId} onChange={(event) => setLessonId(event.target.value)} disabled={sending}>
+            <option value="">Обсуждение курса</option>
+            {topics.data.map(({ id, title }) => <option key={id} value={id}>Вопрос · {title}</option>)}
+          </select>
+        </label>}
         <label>Сообщение<textarea rows={2} value={text} maxLength={1000} disabled={sending} onChange={(event) => setText(event.target.value)} /></label>
         <button className="studio-primary" disabled={!connected || !text.trim() || sending}>{sending ? 'Отправляем…' : 'Отправить'}</button>
       </form>

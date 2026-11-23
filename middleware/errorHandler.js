@@ -7,6 +7,10 @@ function errorHandler(err, req, res, _next) {
     return res.status(400).json({ error: 'Invalid JSON in request body' });
   }
 
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Размер запроса превышает 100 КБ' });
+  }
+
   if (err.name === 'SequelizeValidationError') {
     return res.status(400).json({ error: err.errors[0].message });
   }
@@ -29,7 +33,7 @@ function errorHandler(err, req, res, _next) {
     return res.status(409).json({ error: 'MongoDB document already exists' });
   }
 
-  console.error(err);
+  if (!err.status || err.status >= 500) console.error(err);
 
   return res.status(err.status || 500).json({
     error: err.status ? err.message : 'Internal server error',

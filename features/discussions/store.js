@@ -1,3 +1,4 @@
+const { publishedLessons } = require('../materials/reader');
 const { rows, fail, validId } = require('../academic/store');
 
 const roomsQuery = `
@@ -35,11 +36,22 @@ function allowedRecipients(room, userIds, transaction) {
   `, { ...room, userIds }, transaction);
 }
 
+async function discussionLessons({ groupId, courseId }, transaction) {
+  const lessons = await rows(`
+    SELECT id, position, title, "materialKey", "groupId" FROM "Lessons"
+    WHERE "courseId" = :courseId AND ("groupId" IS NULL OR "groupId" = :groupId)
+    ORDER BY "groupId" NULLS FIRST, position
+  `, { groupId, courseId }, transaction);
+  const common = lessons.filter((lesson) => lesson.groupId === null);
+  const scoped = await publishedLessons(lessons.filter((lesson) => lesson.groupId !== null));
+  return [...common, ...scoped].map(({ id, title }) => ({ id, title }));
+}
+
 function publicMessage(message) {
   return {
-    id: String(message._id), authorId: message.authorId, author: message.author,
+    id: String(message._id), lessonId: message.lessonId ?? null, authorId: message.authorId, author: message.author,
     authorRole: message.authorRole, text: message.text, createdAt: message.createdAt,
   };
 }
 
-module.exports = { discussionRooms, requireDiscussion, allowedRecipients, publicMessage };
+module.exports = { discussionRooms, requireDiscussion, allowedRecipients, publicMessage, discussionLessons };

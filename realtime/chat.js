@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 const { User } = require('../models');
 const { academicWrite, fail } = require('../features/academic/store');
-const { requireDiscussion, allowedRecipients, publicMessage } = require('../features/discussions/store');
+const { requireDiscussion, allowedRecipients, publicMessage, discussionLessons } = require('../features/discussions/store');
 const DiscussionMessage = require('../mongo/models/discussionMessage');
 const { isMongoConnected } = require('../mongo/db');
 
@@ -45,7 +45,10 @@ function attachChat(server) {
     socket.on('chat:send', async (payload, ack) => {
       if (typeof ack !== 'function') return;
       const text = typeof payload?.text === 'string' ? payload.text.trim() : '';
-      const clientId = payload?.clientId;
+      const { clientId, lessonId = null } = payload ?? {};
+      if (lessonId !== null && (!Number.isInteger(lessonId) || lessonId < 1 || lessonId > 2147483647)) {
+        return ack({ ok: false, error: 'Выберите занятие из программы группы' });
+      }
       if (!text || text.length > MESSAGE_LIMIT || typeof clientId !== 'string' || !CLIENT_ID.test(clientId)) {
         return ack({ ok: false, error: `Введите сообщение длиной до ${MESSAGE_LIMIT} символов` });
       }
@@ -63,13 +66,18 @@ function attachChat(server) {
           const key = { groupId, courseId, authorId: userId, clientId };
           const existing = await DiscussionMessage.findOne(key).maxTimeMS(5000).lean();
           if (existing) {
-            if (existing.text !== text) fail(409, 'Текст этого сообщения уже изменился. Отправьте его заново');
+            if (existing.text !== text || (existing.lessonId ?? null) !== lessonId) fail(409, 'Текст этого сообщения уже изменился. Отправьте его заново');
             return publicMessage(existing);
           }
 
+          if (lessonId !== null) {
+            if (actor.role !== 'student') fail(403, 'Вопросы по занятиям отправляют студенты');
+            const lessons = await discussionLessons({ groupId, courseId }, transaction);
+            if (!lessons.some(({ id }) => id === lessonId)) fail(400, 'Занятие не входит в опубликованную программу группы');
+          }
           const author = await User.findByPk(userId, { attributes: ['email'], transaction });
           const saved = await DiscussionMessage.create({
-            ...key, author: author.email.split('@')[0], authorRole: actor.role, text,
+            ...key, author: author.email.split('@')[0], authorRole: actor.role, lessonId, text,
           });
           const message = publicMessage(saved.toObject());
 

@@ -7,4 +7,4 @@ dist/
 .env
 .env.*
 !.env.example
-/logs/*.log
+/logs/*.log*

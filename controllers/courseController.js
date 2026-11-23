@@ -1,12 +1,13 @@
 const { Op } = require('sequelize');
-const { Course } = require('../models');
+const { Course, sequelize } = require('../models');
 
 const ALLOWED_STATUSES = ['draft', 'published', 'archived'];
 const REQUIRED_FIELDS = ['title', 'description', 'teacher', 'durationHours'];
+const TEXT_LIMITS = { title: 255, description: 2000, teacher: 255 };
 
 function parseId(rawId) {
   const id = Number(rawId);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
 }
 
 function validateCourse(body, { requireAllFields }) {
@@ -24,20 +25,20 @@ function validateCourse(body, { requireAllFields }) {
     }
   }
 
-  for (const field of ['title', 'description', 'teacher']) {
+  for (const [field, limit] of Object.entries(TEXT_LIMITS)) {
     if (
       body[field] !== undefined &&
-      (typeof body[field] !== 'string' || body[field].trim() === '')
+      (typeof body[field] !== 'string' || body[field].trim() === '' || body[field].trim().length > limit)
     ) {
-      return `Field "${field}" must be a non-empty string`;
+      return `Поле «${field}» должно содержать от 1 до ${limit} символов`;
     }
   }
 
   if (
     body.durationHours !== undefined &&
-    (typeof body.durationHours !== 'number' || body.durationHours <= 0)
+    (!Number.isInteger(body.durationHours) || body.durationHours < 1 || body.durationHours > 10000)
   ) {
-    return 'Field "durationHours" must be a positive number';
+    return 'Количество часов должно быть целым числом от 1 до 10 000';
   }
 
   if (body.status !== undefined && !ALLOWED_STATUSES.includes(body.status)) {
@@ -75,12 +76,18 @@ async function getCourses(req, res, next) {
   try {
     const where = {};
 
+    if (req.query.status !== undefined && !ALLOWED_STATUSES.includes(req.query.status)) {
+      return res.status(400).json({ error: 'Выберите допустимый статус курса' });
+    }
+    if (req.query.search !== undefined && (typeof req.query.search !== 'string' || req.query.search.length > 120)) {
+      return res.status(400).json({ error: 'Поисковая строка должна содержать не более 120 символов' });
+    }
     if (req.query.status) {
       where.status = req.query.status;
     }
 
     if (req.query.search) {
-      const search = `%${req.query.search}%`;
+      const search = '%' + req.query.search.replace(/[\\%_]/g, '\\$&') + '%';
       where[Op.or] = [
         { title: { [Op.iLike]: search } },
         { description: { [Op.iLike]: search } },
@@ -165,11 +172,25 @@ async function deleteCourse(req, res, next) {
   }
 
   try {
-    const deletedCount = await Course.destroy({ where: { id } });
-    if (deletedCount === 0) {
-      return res.status(404).json({ error: 'Course not found' });
-    }
+    const outcome = await sequelize.transaction(async (transaction) => {
+      const course = await Course.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!course) return 'missing';
 
+      const [[{ inUse }]] = await sequelize.query(`
+        SELECT EXISTS (SELECT 1 FROM "ClassMeetings" WHERE "courseId" = :id)
+          OR EXISTS (SELECT 1 FROM "TeachingAssignments" WHERE "courseId" = :id)
+          OR EXISTS (SELECT 1 FROM "Lessons" WHERE "courseId" = :id)
+          OR EXISTS (SELECT 1 FROM "Enrollments" WHERE "courseId" = :id) AS "inUse"
+      `, { replacements: { id }, transaction });
+      if (inUse) return 'inUse';
+
+      await course.destroy({ transaction });
+      return 'deleted';
+    });
+    if (outcome === 'missing') return res.status(404).json({ error: 'Course not found' });
+    if (outcome === 'inUse') {
+      return res.status(409).json({ error: 'У курса есть занятия, назначения или записи студентов. Архивируйте курс, чтобы сохранить данные.' });
+    }
     return res.status(204).send();
   } catch (error) {
     if (error.name === 'SequelizeForeignKeyConstraintError' && error.parent?.constraint === 'ClassMeetings_courseId_fkey') {

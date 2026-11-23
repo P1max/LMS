@@ -4,11 +4,11 @@ const { authenticate, isAdmin } = require('../../middleware/auth');
 const { isMongoConnected } = require('../../mongo/db');
 const LessonMaterial = require('../../mongo/models/lessonMaterial');
 const GroupMaterial = require('../../mongo/models/groupMaterial');
+const { courseFields, publishedCourses } = require('./catalog');
 const { publishedLessons } = require('../materials/reader');
 
 const router = express.Router();
 const lessonFields = ['id', 'position', 'title'];
-const courseFields = ['id', 'title', 'description', 'teacher', 'durationHours'];
 const parseId = (value) => /^\d{1,10}$/.test(value) && Number(value) > 0 && Number(value) <= 2147483647;
 
 router.param('courseId', async (req, res, next, id) => {
@@ -19,9 +19,7 @@ router.param('courseId', async (req, res, next, id) => {
 });
 
 router.get('/courses', async (_req, res) => {
-  const courses = await Course.findAll({
-    where: { status: 'published' }, attributes: courseFields, order: [['title', 'ASC']],
-  });
+  const courses = await publishedCourses();
   res.json({ data: courses });
 });
 

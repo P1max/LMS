@@ -67,10 +67,6 @@ function CourseManagement() {
     return () => controller.abort();
   }, [debouncedSearch, filter, reloadKey]);
 
-  useEffect(() => {
-    document.title = `LMS — курсов: ${courses.length}`;
-  }, [courses.length]);
-
   function handleChange(event) {
     const { name, value } = event.target;
     setForm((currentForm) => ({ ...currentForm, [name]: value }));
@@ -89,8 +85,8 @@ function CourseManagement() {
     setError('');
     setFormError('');
 
-    if (!form.title.trim() || !form.teacher.trim() || !form.durationHours) {
-      setFormError('Заполните название, преподавателя и количество часов.');
+    if (!form.title.trim() || !form.teacher.trim() || !form.description.trim() || !form.durationHours) {
+      setFormError('Заполните название, описание, преподавателя и количество часов.');
       return;
     }
 
@@ -161,6 +157,7 @@ function CourseManagement() {
   }
 
   async function handleDelete(course) {
+    if (!window.confirm(`Удалить курс «${course.title}»?`)) return;
     setNotice('');
     setError('');
     setCourses((currentCourses) =>
@@ -189,25 +186,27 @@ function CourseManagement() {
   }
 
   return (
-    <main className="page">
+    <main className="studio-container course-management">
       <header className="page-header"><h1>Управление курсами</h1></header>
       <section className="card">
         <h2>{editingId === null ? 'Добавить курс' : 'Редактировать курс'}</h2>
         <form className="course-form" onSubmit={handleSubmit}>
           <label>
             Название
-            <input name="title" value={form.title} onChange={handleChange} />
+            <input name="title" maxLength={255} value={form.title} onChange={handleChange} />
           </label>
           <label>
             Преподаватель
-            <input name="teacher" value={form.teacher} onChange={handleChange} />
+            <input name="teacher" maxLength={255} value={form.teacher} onChange={handleChange} />
           </label>
           <label>
             Часы
             <input
               name="durationHours"
-              type="number"
-              min="1"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]{1,5}"
+              maxLength={5}
               value={form.durationHours}
               onChange={handleChange}
             />
@@ -233,6 +232,7 @@ function CourseManagement() {
             Описание
             <textarea
               name="description"
+              maxLength={2000}
               value={form.description}
               onChange={handleChange}
               rows="2"
@@ -269,6 +269,8 @@ function CourseManagement() {
         <div className="toolbar">
           <input
             value={search}
+            maxLength={120}
+            aria-label="Поиск по курсам"
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Поиск на сервере"
           />

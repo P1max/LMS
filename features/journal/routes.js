@@ -1,6 +1,7 @@
 const express = require('express');
 const { authenticate } = require('../../middleware/auth');
 const { validId, fail, rows, academicWrite } = require('../academic/store');
+const { notifyJournal, notifySchedule } = require('../notifications/store');
 
 const router = express.Router();
 const attendanceValues = ['present', 'absent', 'late', 'excused'];
@@ -101,6 +102,7 @@ router.post('/meetings', async (req, res) => {
     const [created] = await rows(`INSERT INTO "ClassMeetings" ("courseId", "groupId", title, "startsAt", "durationMinutes", room)
       VALUES (:courseId, :groupId, :title, :startsAt, :durationMinutes, :room) RETURNING id`,
     { ...fields, groupId, courseId }, transaction);
+    await notifySchedule({ id: created.id, groupId, courseId }, 'scheduled', transaction);
     return created;
   });
   return res.status(201).json({ data: meeting });
@@ -111,10 +113,15 @@ router.put('/meetings/:meetingId', async (req, res) => {
   const meeting = await academicWrite(req.user.id, async (transaction, actor) => {
     requireAdmin(actor);
     const current = await meetingById(req.params.meetingId, transaction);
+    if (current.title === fields.title && current.room === fields.room &&
+        current.durationMinutes === fields.durationMinutes && current.startsAt.toISOString() === fields.startsAt) {
+      return { id: current.id };
+    }
     if (!current.cancelledAt) await checkConflict({ ...current, ...fields }, transaction);
     const [updated] = await rows(`UPDATE "ClassMeetings"
       SET title = :title, room = :room, "startsAt" = :startsAt, "durationMinutes" = :durationMinutes
       WHERE id = :id RETURNING id`, { ...fields, id: current.id }, transaction);
+    await notifySchedule(current, 'rescheduled', transaction);
     return updated;
   });
   return res.json({ data: meeting });
@@ -126,10 +133,12 @@ router.put('/meetings/:meetingId/cancellation', async (req, res) => {
   const meeting = await academicWrite(req.user.id, async (transaction, actor) => {
     requireAdmin(actor);
     const current = await meetingById(req.params.meetingId, transaction);
-    if (!cancelled && current.cancelledAt) await checkConflict(current, transaction);
+    if (cancelled === Boolean(current.cancelledAt)) return { id: current.id, cancelledAt: current.cancelledAt };
+    if (!cancelled) await checkConflict(current, transaction);
     const [updated] = await rows(`UPDATE "ClassMeetings" SET "cancelledAt" =
       CASE WHEN :cancelled THEN COALESCE("cancelledAt", now()) ELSE NULL END
       WHERE id = :id RETURNING id, "cancelledAt"`, { id: current.id, cancelled }, transaction);
+    await notifySchedule(current, cancelled ? 'cancelled' : 'restored', transaction);
     return updated;
   });
   return res.json({ data: meeting });
@@ -194,6 +203,7 @@ router.put('/meetings/:meetingId/records/:studentId', async (req, res) => {
       await rows(`INSERT INTO "JournalChanges" ("meetingId", "studentId", "actorId", "actorRole", "previousAttendance", "previousGrade", attendance, grade)
         VALUES (:meetingId, :studentId, :actorId, :actorRole, :previousAttendance, :previousGrade, :attendance, :grade)`,
       { ...changes, actorId: actor.id, actorRole: permission, previousAttendance: record.attendance, previousGrade: record.grade }, transaction);
+      await notifyJournal(studentId, meeting.id, transaction);
     }
     return leader ? { attendance } : { attendance, grade };
   });
