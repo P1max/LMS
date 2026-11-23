@@ -1,6 +1,7 @@
 const express = require('express');
 const { authenticate } = require('../../middleware/auth');
 const { validId, fail, rows, academicWrite } = require('../academic/store');
+const { requireRoom, roomLabel } = require('../facilities/store');
 const { meetingFields, checkConflict, createMeetings } = require('./meetingStore');
 const { notifyJournal, notifySchedule } = require('../notifications/store');
 
@@ -10,9 +11,13 @@ const { scheduleCalendar } = require('./calendar');
 const router = express.Router();
 const attendanceValues = ['present', 'absent', 'late', 'excused'];
 const meetingsQuery = `
-  SELECT meeting.*, course.title AS "courseTitle", academic_group.name AS "groupName",
+  SELECT meeting.id, meeting."courseId", meeting."groupId", meeting.title, meeting."startsAt", meeting."durationMinutes",
+    meeting."cancelledAt", meeting."roomId", ${roomLabel('room', 'building')} AS room,
+    course.title AS "courseTitle", academic_group.name AS "groupName",
     academic_group."leaderId", assignment."teacherId", teacher.email AS "teacherEmail"
   FROM "ClassMeetings" meeting JOIN "Courses" course ON course.id = meeting."courseId"
+  JOIN "CampusRooms" room ON room.id = meeting."roomId"
+  JOIN "CampusBuildings" building ON building.id = room."buildingId"
   LEFT JOIN "AcademicGroups" academic_group ON academic_group.id = meeting."groupId"
   LEFT JOIN "TeachingAssignments" assignment ON assignment."groupId" = meeting."groupId" AND assignment."courseId" = meeting."courseId"
   LEFT JOIN "Users" teacher ON teacher.id = assignment."teacherId"
@@ -87,8 +92,10 @@ router.post('/meetings', async (req, res) => {
       JOIN "Courses" course ON course.id = assignment."courseId" AND course.status = 'published'
       WHERE assignment."groupId" = :groupId AND assignment."courseId" = :courseId`, { groupId, courseId }, transaction);
     if (!assignment) fail(409, 'Назначьте преподавателя этой группе на опубликованный курс');
-    await checkConflict({ ...fields, id: 0, groupId: Number(groupId), teacherId: assignment.teacherId }, transaction);
-    const [created] = await createMeetings([{ ...fields, groupId, courseId }], transaction);
+    const room = await requireRoom(req.body?.roomId, req.body?.room, transaction);
+    const draft = { ...fields, groupId, courseId, roomId: room.id, room: room.label, teacherId: assignment.teacherId };
+    await checkConflict(draft, transaction);
+    const [created] = await createMeetings([draft], transaction);
     return { id: created.id };
   });
   return res.status(201).json({ data: meeting });
@@ -99,14 +106,16 @@ router.put('/meetings/:meetingId', async (req, res) => {
   const meeting = await academicWrite(req.user.id, async (transaction, actor) => {
     requireAdmin(actor);
     const current = await meetingById(req.params.meetingId, transaction);
-    if (current.title === fields.title && current.room === fields.room &&
+    const room = await requireRoom(req.body?.roomId, req.body?.room, transaction);
+    if (current.title === fields.title && current.roomId === room.id &&
         current.durationMinutes === fields.durationMinutes && current.startsAt.toISOString() === fields.startsAt) {
       return { id: current.id };
     }
-    if (!current.cancelledAt) await checkConflict({ ...current, ...fields }, transaction);
+    const draft = { ...current, ...fields, roomId: room.id, room: room.label };
+    if (!current.cancelledAt) await checkConflict(draft, transaction);
     const [updated] = await rows(`UPDATE "ClassMeetings"
-      SET title = :title, room = :room, "startsAt" = :startsAt, "durationMinutes" = :durationMinutes
-      WHERE id = :id RETURNING id`, { ...fields, id: current.id }, transaction);
+      SET title = :title, room = :room, "roomId" = :roomId, "startsAt" = :startsAt, "durationMinutes" = :durationMinutes
+      WHERE id = :id RETURNING id`, draft, transaction);
     await notifySchedule(current, 'rescheduled', transaction);
     return updated;
   });
@@ -120,7 +129,10 @@ router.put('/meetings/:meetingId/cancellation', async (req, res) => {
     requireAdmin(actor);
     const current = await meetingById(req.params.meetingId, transaction);
     if (cancelled === Boolean(current.cancelledAt)) return { id: current.id, cancelledAt: current.cancelledAt };
-    if (!cancelled) await checkConflict(current, transaction);
+    if (!cancelled) {
+      await requireRoom(current.roomId, null, transaction);
+      await checkConflict(current, transaction);
+    }
     const [updated] = await rows(`UPDATE "ClassMeetings" SET "cancelledAt" =
       CASE WHEN :cancelled THEN COALESCE("cancelledAt", now()) ELSE NULL END
       WHERE id = :id RETURNING id, "cancelledAt"`, { id: current.id, cancelled }, transaction);

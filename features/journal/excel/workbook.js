@@ -1,15 +1,15 @@
 const ExcelJS = require('exceljs');
 const yauzl = require('yauzl');
-const { DateTime, IANAZone } = require('luxon');
+const { DateTime } = require('luxon');
 const { fail } = require('../../academic/store');
+const { scheduleZone: zone, parseScheduleInstant } = require('../scheduleTime');
 
 const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SHEET = 'Расписание';
 const MAX_ROWS = 500;
-const zone = process.env.LMS_SCHEDULE_TIMEZONE || 'Europe/Minsk';
 const columns = [
   ['groupName', 'Группа', 25], ['courseId', 'Код курса', 13], ['courseTitle', 'Курс', 35],
-  ['title', 'Тема', 45], ['startsAt', 'Начало', 32], ['durationMinutes', 'Минут', 11], ['room', 'Аудитория', 25],
+  ['title', 'Тема', 45], ['startsAt', 'Начало', 32], ['durationMinutes', 'Минут', 11], ['room', 'Аудитория', 29], ['roomId', 'Код аудитории', 19],
 ];
 
 function verifyZip(buffer) {
@@ -44,19 +44,7 @@ function startsAt(value) {
   const text = value instanceof Date
     ? DateTime.fromJSDate(value, { zone: 'UTC' }).toFormat('yyyy-MM-dd HH:mm:ss.SSS')
     : typeof value === 'string' ? value.trim() : '';
-  if (/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(text)) {
-    return DateTime.fromISO(text, { setZone: true }).toUTC().toISO();
-  }
-  const local = text.match(/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{3}))?)?$/);
-  if (!local) return null;
-  const [, year, month, day, hour, minute, second = '00', millisecond = '000'] = local;
-  const date = DateTime.fromObject({
-    year: Number(year), month: Number(month), day: Number(day), hour: Number(hour), minute: Number(minute),
-    second: Number(second), millisecond: Number(millisecond),
-  }, { zone });
-  if (!date.isValid || date.toFormat('yyyy-MM-dd HH:mm:ss.SSS') !== `${year}-${month}-${day} ${hour}:${minute}:${second}.${millisecond}` ||
-      date.getPossibleOffsets().length !== 1) return null;
-  return date.toUTC().toISO();
+  return parseScheduleInstant(text);
 }
 
 function integer(value) {
@@ -73,7 +61,9 @@ async function readSchedule(buffer) {
     fail(400, 'Не удалось открыть книгу .xlsx. Проверьте файл, размер и отсутствие внешних связей');
   }
   const sheet = workbook.getWorksheet(SHEET);
-  if (!sheet || columns.some(([, heading], index) => sheet.getCell(1, index + 1).value !== heading)) {
+  const lastHeader = sheet?.getCell(1, columns.length).value;
+  if (!sheet || columns.slice(0, -1).some(([, heading], index) => sheet.getCell(1, index + 1).value !== heading) ||
+      (lastHeader !== null && lastHeader !== columns.at(-1)[1])) {
     fail(400, 'Нужен лист «Расписание» с заголовками из шаблона');
   }
   const drafts = [];
@@ -87,7 +77,7 @@ async function readSchedule(buffer) {
     const unsafe = values.some((value) => value !== null && typeof value === 'object' && !(value instanceof Date));
     drafts.push({
       ...rowData, number, groupName: typeof rowData.groupName === 'string' ? rowData.groupName.trim() : '',
-      courseId: integer(rowData.courseId), startsAt: startsAt(dateValue), durationMinutes: integer(rowData.durationMinutes),
+      courseId: integer(rowData.courseId), roomId: integer(rowData.roomId), startsAt: startsAt(dateValue), durationMinutes: integer(rowData.durationMinutes),
       invalid: unsafe ? 'Замените формулы, ссылки и ошибки Excel обычными значениями' : null,
     });
   });
@@ -109,13 +99,17 @@ function addTable(workbook, name, fields, records) {
   return sheet;
 }
 
-async function writeSchedule(meetings, assignments) {
+async function writeSchedule(meetings, assignments, rooms) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Семестр';
   addTable(workbook, SHEET, columns, meetings.map((meeting) => ({
     ...meeting, startsAt: DateTime.fromJSDate(meeting.startsAt, { zone }).toISO(),
   })));
   addTable(workbook, 'Назначения', columns.slice(0, 3).concat([['teacherEmail', 'Преподаватель', 38]]), assignments);
+  addTable(workbook, 'Аудитории', [
+    ['roomId', 'Код аудитории', 18], ['buildingName', 'Корпус', 26], ['room', 'Аудитория', 35],
+    ['capacity', 'Мест', 10], ['equipment', 'Оборудование', 45],
+  ], rooms.filter(({ enabled }) => enabled).map(({ id, label, ...room }) => ({ ...room, roomId: id, room: label })));
   const guide = workbook.addWorksheet('Инструкция');
   guide.getColumn(1).width = 100;
   guide.getColumn(1).font = { name: 'Arial', size: 10 };
@@ -124,16 +118,12 @@ async function writeSchedule(meetings, assignments) {
     ['Заполняйте лист «Расписание» со второй строки. Группу и код курса скопируйте из листа «Назначения».'],
     ['Название курса помогает читать файл. При импорте курс определяется по его коду.'],
     [`Начало как дата Excel или текст 2027-02-15 09:00. Часовой пояс: ${zone}.`],
-    ['Аудиторию указывайте одинаково во всех строках, включая корпус, если номера повторяются.'],
+    ['Код аудитории скопируйте с листа «Аудитории». Если код пуст, укажите точное название из справочника.'],
     [`Длительность — от 5 до 480 минут. Импорт — до ${MAX_ROWS} занятий за раз.`],
-    ['Пример: ИТ-21 | 3 | Базы данных | Практика по SQL | 2027-02-15 09:00 | 90 | Корпус А, ауд. 203'],
+    ['Пример: ИТ-21 | 3 | Базы данных | Практика по SQL | 2027-02-15 09:00 | 90 | Корпус А / 203 | 12'],
   ]);
   guide.getCell('A1').font = { name: 'Arial', size: 12, bold: true };
   return workbook.xlsx.writeBuffer();
 }
 
-function validateTimeZone() {
-  if (!IANAZone.isValidZone(zone)) throw new Error('LMS_SCHEDULE_TIMEZONE must be an IANA time zone');
-}
-
-module.exports = { MIME, MAX_ROWS, zone, readSchedule, writeSchedule, validateTimeZone };
+module.exports = { MIME, MAX_ROWS, zone, readSchedule, writeSchedule };

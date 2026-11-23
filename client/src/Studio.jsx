@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getApiError, getData, login } from './api.js';
+import Facilities from './features/facilities/Facilities.jsx';
 import AcademicAdmin from './features/academic/AcademicAdmin.jsx';
 import CourseManagement from './features/management/CourseManagement.jsx';
 import { Discussions, DiscussionRoom } from './features/discussions/Discussions.jsx';
@@ -165,6 +166,7 @@ export default function Studio() {
             {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
             {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
             {account?.role === 'admin' && <NavLink to="/academic">Группы и доступ</NavLink>}
+            {account?.role === 'admin' && <NavLink to="/facilities">Аудитории</NavLink>}
             <NavLink to="/discussions">Обсуждения</NavLink>
             {account?.role === 'admin' && <NavLink to="/manage">Курсы и настройки</NavLink>}
           </nav>
@@ -199,6 +201,7 @@ export default function Studio() {
           <Route path="/materials/groups/:groupId/courses/:courseId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsProgram account={account} /> : <Navigate to="/" replace />} />
           <Route path="/materials/groups/:groupId/courses/:courseId/lessons/:lessonId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsEditor account={account} /> : <Navigate to="/" replace />} />
           <Route path="/academic" element={profileLoading ? loadingView : account?.role === 'admin' ? <AcademicAdmin account={account} /> : <Navigate to="/" replace />} />
+          <Route path="/facilities" element={profileLoading ? loadingView : account?.role === 'admin' ? <Facilities account={account} /> : <Navigate to="/catalog" replace />} />
           <Route path="/manage" element={profileLoading ? loadingView : account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
           <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/catalog">Перейти в каталог</Link></main>} />
         </Routes>

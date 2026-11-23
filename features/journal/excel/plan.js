@@ -2,12 +2,15 @@ const { createHmac } = require('node:crypto');
 const { DateTime } = require('luxon');
 const { zone } = require('./workbook');
 const { rows, validId } = require('../../academic/store');
-const { meetingFields, roomKey, resourceLabels, storedOverlaps } = require('../meetingStore');
+const { meetingFields, resourceLabels, storedOverlaps } = require('../meetingStore');
+
+const { roomCatalog, matchRoom, roomLabel } = require('../../facilities/store');
 
 const assignmentsQuery = `
   SELECT academic_group.id AS "groupId", academic_group.name AS "groupName",
     course.id AS "courseId", course.title AS "courseTitle", teacher.id AS "teacherId",
-    teacher.email AS "teacherEmail"
+    teacher.email AS "teacherEmail",
+    (SELECT count(*)::int FROM "Users" student WHERE student.role = 'student' AND student."groupId" = academic_group.id) AS "groupSize"
   FROM "TeachingAssignments" assignment
   JOIN "AcademicGroups" academic_group ON academic_group.id = assignment."groupId"
   JOIN "Courses" course ON course.id = assignment."courseId" AND course.status = 'published'
@@ -15,7 +18,7 @@ const assignmentsQuery = `
 `;
 const pairKey = (name, id) => `${name.trim().toLowerCase()}\0${id}`;
 const matchKey = (meeting) => JSON.stringify([
-  meeting.groupId, meeting.courseId, meeting.startsAt, meeting.durationMinutes, meeting.title, roomKey(meeting.room),
+  meeting.groupId, meeting.courseId, meeting.startsAt, meeting.durationMinutes, meeting.title, meeting.roomId,
 ]);
 
 function assignments(transaction) {
@@ -25,8 +28,10 @@ function assignments(transaction) {
 function exportedMeetings(from, until, groupId) {
   return rows(`
     SELECT scheduled."groupName", scheduled."courseId", scheduled."courseTitle",
-      meeting.title, meeting.room, meeting."startsAt", meeting."durationMinutes"
+      meeting.title, ${roomLabel('room', 'building')} AS room, meeting."roomId", meeting."startsAt", meeting."durationMinutes"
     FROM "ClassMeetings" meeting
+    JOIN "CampusRooms" room ON room.id = meeting."roomId"
+    JOIN "CampusBuildings" building ON building.id = room."buildingId"
     JOIN (${assignmentsQuery}) scheduled ON scheduled."groupId" = meeting."groupId" AND scheduled."courseId" = meeting."courseId"
     WHERE meeting."cancelledAt" IS NULL AND meeting."startsAt" >= :from AND meeting."startsAt" < :until
       AND (:groupId IS NULL OR meeting."groupId" = :groupId)
@@ -41,13 +46,14 @@ function sheetConflict(first, second) {
   if (firstStart >= secondStart + second.durationMinutes * 60000 || secondStart >= firstStart + first.durationMinutes * 60000) return [];
   return [
     first.groupId === second.groupId && 'group',
-    roomKey(first.room) === roomKey(second.room) && 'room',
+    first.roomId === second.roomId && 'room',
     first.teacherId === second.teacherId && 'teacher',
   ].filter(Boolean);
 }
 
 async function analyze(drafts, userId, transaction) {
   const assigned = await assignments(transaction);
+  const rooms = await roomCatalog(transaction);
   const byPair = new Map(assigned.map((item) => [pairKey(item.groupName, item.courseId), item]));
   const report = new Map();
   const seen = new Map();
@@ -55,7 +61,7 @@ async function analyze(drafts, userId, transaction) {
   for (const row of drafts) {
     const entry = {
       number: row.number, groupName: row.groupName.slice(0, 60), startsAt: row.startsAt,
-      title: typeof row.title === 'string' ? row.title.slice(0, 120) : '', room: typeof row.room === 'string' ? row.room.slice(0, 80) : '',
+      title: typeof row.title === 'string' ? row.title.slice(0, 120) : '', room: typeof row.room === 'string' ? row.room.slice(0, 165) : '',
       durationMinutes: Number.isInteger(row.durationMinutes) ? row.durationMinutes : null, status: 'invalid', details: [],
     };
     report.set(row.number, entry);
@@ -66,7 +72,12 @@ async function analyze(drafts, userId, transaction) {
         entry.details.push('Группа и код курса не найдены среди действующих назначений');
         continue;
       }
-      const meeting = { number: row.number, ...meetingFields(row), ...assignment };
+      const room = matchRoom(rooms, row.roomId, row.room);
+      const meeting = { number: row.number, ...meetingFields(row), ...assignment, roomId: room.id, room: room.label };
+      entry.room = room.label;
+      if (room.capacity && room.capacity < assignment.groupSize) {
+        entry.details.push(`Вместимость ${room.capacity}, в группе ${assignment.groupSize} зарегистрированных студентов`);
+      }
       Object.assign(entry, { status: 'ready', courseTitle: assignment.courseTitle, groupName: assignment.groupName, teacherEmail: assignment.teacherEmail });
       const key = matchKey(meeting);
       if (seen.has(key)) {
@@ -93,6 +104,10 @@ async function analyze(drafts, userId, transaction) {
     }
     entry.status = 'conflict';
     const time = DateTime.fromJSDate(conflict.startsAt, { zone }).toFormat('dd.LL HH:mm');
+    if (conflict.kind === 'closure') {
+      entry.details.push(`Аудитория закрыта: «${conflict.title}» · ${conflict.room} · ${time}`);
+      continue;
+    }
     entry.details.push(`Пересечение по ${conflict.resources.map((key) => resourceLabels[key]).join(', ')} с «${conflict.title}» · ${conflict.room} · ${time} · №${conflict.id}`);
   }
 

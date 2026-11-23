@@ -2,6 +2,7 @@ const express = require('express');
 const { DateTime } = require('luxon');
 const { isAdmin } = require('../../../middleware/auth');
 const { asAdmin, fail, validId } = require('../../academic/store');
+const { roomCatalog } = require('../../facilities/store');
 const { createMeetings } = require('../meetingStore');
 const { MIME, MAX_ROWS, zone, readSchedule, writeSchedule } = require('./workbook');
 const { assignments, exportedMeetings, analyze } = require('./plan');
@@ -11,7 +12,8 @@ const upload = express.raw({ type: [MIME, 'application/octet-stream'], limit: '2
 router.use(isAdmin);
 
 async function sendWorkbook(res, filename, meetings) {
-  const buffer = await writeSchedule(meetings, await assignments());
+  const [assigned, rooms] = await Promise.all([assignments(), roomCatalog()]);
+  const buffer = await writeSchedule(meetings, assigned, rooms);
   res.set({
     'Content-Type': MIME,
     'Content-Disposition': `attachment; filename="${filename}"`,

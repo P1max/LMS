@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
+import { campusInputDate } from '../facilities/time.js';
 import ScheduleExcel from './ScheduleExcel.jsx';
 import ScheduleExport from '../student/ScheduleExport.jsx';
 import { useResource } from '../../useResource.js';
@@ -48,14 +49,20 @@ function MeetingList({ meetings, journal = false, editable = false, onEdit }) {
   ))}</ul>;
 }
 
-function localDateTime(value) {
-  if (!value) return '';
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
-
-function MeetingEditor({ meetings, groups, courses, editing, onEdit, onSaved }) {
+function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefill, editing, onEdit, onSaved }) {
   const [groupId, setGroupId] = useState('');
+  const [buildingId, setBuildingId] = useState('');
+  const [roomId, setRoomId] = useState(editing?.roomId ? String(editing.roomId) : prefill.roomId);
+  const [startsAt, setStartsAt] = useState(editing ? campusInputDate(editing.startsAt, facilities.zone) : prefill.at);
+  const [durationMinutes, setDurationMinutes] = useState(String(editing?.durationMinutes ?? prefill.minutes));
+  const duration = Number(durationMinutes);
+  const chosenRooms = facilities.rooms.filter((room) => (!buildingId || String(room.buildingId) === buildingId) &&
+    (room.enabled || room.id === editing?.roomId));
+  const slotPath = roomId && startsAt && Number.isInteger(duration) && duration >= 5 && duration <= 480
+    ? `/facilities/availability?roomId=${roomId}&date=${startsAt.slice(0, 10)}&at=${encodeURIComponent(startsAt)}&minutes=${duration}${editing ? `&exclude=${editing.id}` : ''}`
+    : null;
+  const slot = useResource(slotPath, 0, accountId);
+
   const [result, setResult] = useState({});
   const [busy, setBusy] = useState(false);
   const selectedCourses = courses.filter((course) => groups.assignments.some((assignment) =>
@@ -81,15 +88,18 @@ function MeetingEditor({ meetings, groups, courses, editing, onEdit, onSaved }) 
     event.preventDefault();
     const form = event.currentTarget;
     const fields = Object.fromEntries(new FormData(form));
-    const startsAt = new Date(fields.startsAt);
-    if (Number.isNaN(startsAt.getTime())) { setResult({ error: 'Проверьте дату занятия' }); return; }
-    const data = { ...fields, startsAt: startsAt.toISOString(), durationMinutes: Number(fields.durationMinutes) };
+    const data = { ...fields, startsAt, roomId: Number(roomId), durationMinutes: duration };
     const saved = await save(editing ? `/journal/meetings/${editing.id}` : '/journal/meetings', data,
       editing ? 'put' : 'post', editing ? 'Расписание обновлено' : 'Занятие добавлено');
-    if (saved && !editing) { form.reset(); setGroupId(''); }
+    if (saved && !editing) {
+      form.reset();
+      setGroupId('');
+      setRoomId('');
+      setStartsAt('');
+      setDurationMinutes('90');
+    }
   }
 
-  const rooms = [...new Set(meetings.map(({ room }) => room))].sort((a, b) => a.localeCompare(b, 'ru'));
   const current = editing && meetings.find(({ id }) => id === editing.id);
   return <section className="meeting-editor" aria-label={editing ? 'Редактирование занятия' : 'Добавление занятия'}>
     <h2>{editing ? 'Редактирование занятия' : 'Добавить занятие'}</h2>
@@ -104,12 +114,25 @@ function MeetingEditor({ meetings, groups, courses, editing, onEdit, onSaved }) 
           {selectedCourses.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}</select></label>
       </>}
       <label>Тема<input name="title" maxLength={120} defaultValue={editing?.title} required /></label>
-      <label>Начало<input name="startsAt" type="datetime-local" defaultValue={localDateTime(editing?.startsAt)} required /></label>
-      <label>Аудитория<input name="room" list="journal-rooms" maxLength={80} defaultValue={editing?.room} required /></label>
-      <datalist id="journal-rooms">{rooms.map((room) => <option value={room} key={room} />)}</datalist>
-      <label>Длительность, мин<input name="durationMinutes" type="number" min={5} max={480} defaultValue={editing?.durationMinutes ?? 90} required /></label>
-      <button className="studio-primary" disabled={busy || (!editing && !selectedCourses.length)}>{editing ? 'Сохранить занятие' : 'Добавить занятие'}</button>
+      <label>Начало ({facilities.zone})<input name="startsAt" type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} required /></label>
+      <label>Корпус<select value={buildingId} onChange={(event) => { setBuildingId(event.target.value); setRoomId(''); }}>
+        <option value="">Все корпуса</option>
+        {facilities.buildings.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select></label>
+      <label>Аудитория<select name="roomId" required value={roomId} onChange={(event) => setRoomId(event.target.value)}>
+        <option value="">Выберите аудиторию</option>
+        {chosenRooms.map(({ id, label, capacity, enabled }) => <option key={id} value={id} disabled={!enabled}>
+          {label}{capacity ? ` · ${capacity} мест` : ''}{!enabled ? ' · закрыта' : ''}
+        </option>)}
+      </select></label>
+      <label>Длительность, мин<input name="durationMinutes" type="number" min={5} max={480} value={durationMinutes}
+        onChange={(event) => setDurationMinutes(event.target.value)} required /></label>
+      <button className="studio-primary" disabled={busy || !roomId || (!editing && !selectedCourses.length)}>{editing ? 'Сохранить занятие' : 'Добавить занятие'}</button>
     </form>
+    {!chosenRooms.length && <p>Подходящих аудиторий нет. Откройте <Link to="/facilities">справочник аудиторий</Link>.</p>}
+    {slot.data?.slot && <p role="status" className={slot.data.slot.available ? 'studio-success' : 'studio-error'}>
+      {slot.data.slot.available ? 'Аудитория свободна в выбранное время' : `Аудитория недоступна · ${slot.data.slot.reason}`}
+    </p>}
     {editing && <div className="meeting-actions">
       <button className="studio-outline" onClick={() => onEdit(null)}>Закрыть редактирование</button>
       <button className="studio-outline" disabled={busy} onClick={() => save(`/journal/meetings/${editing.id}/cancellation`,
@@ -125,20 +148,30 @@ export function Journal({ account }) {
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [params] = useSearchParams();
+  const roomParam = params.get('roomId');
+  const slotParam = params.get('at') || '';
+  const durationParam = Number(params.get('minutes'));
   const admin = account.role === 'admin';
   const courses = useResource(admin ? '/learning/courses' : null);
   const groups = useResource(admin ? '/academic/groups' : null, 0, account.id);
+  const facilities = useResource(admin ? '/facilities' : null, 0, account.id);
+  const prefill = {
+    roomId: facilities.data?.rooms.some(({ id, enabled }) => enabled && String(id) === roomParam) ? roomParam : '',
+    at: /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(slotParam) ? slotParam : '',
+    minutes: Number.isInteger(durationParam) && durationParam >= 5 && durationParam <= 480 ? durationParam : 90,
+  };
   const meetings = useResource('/journal/meetings', revision, account.id);
   const rows = meetings.data || [];
   const visible = filter === 'all' ? rows : rows.filter(({ groupId }) => String(groupId) === filter);
   const filters = new Map(rows.map(({ groupId, groupName }) => [String(groupId), groupName || 'Без группы']));
-  const error = groups.error || courses.error || meetings.error;
+  const error = groups.error || courses.error || facilities.error || meetings.error;
   return <main className="studio-container">
     <h1>Журнал занятий</h1>
     {!admin && <p>{account.role === 'teacher' ? 'Занятия назначенных групп и курсов.' : 'Посещаемость вашей группы. Можно отметить отсутствие «Н».'}</p>}
     {admin && groups.data && <ScheduleExcel accountId={account.id} groups={groups.data.groups} onSaved={() => setRevision((current) => current + 1)} />}
-    {admin && groups.data && courses.data && <MeetingEditor key={editing?.id || 'new'} editing={editing} onEdit={setEditing}
-      groups={groups.data} meetings={rows} courses={courses.data} onSaved={() => setRevision((current) => current + 1)} />}
+    {admin && groups.data && courses.data && facilities.data && <MeetingEditor key={editing?.id || `new:${params}`} prefill={prefill} editing={editing} onEdit={setEditing}
+      groups={groups.data} meetings={rows} courses={courses.data} facilities={facilities.data} accountId={account.id} onSaved={() => setRevision((current) => current + 1)} />}
     {error && <p role="alert">{error}</p>}
     {meetings.loading && !meetings.data && <p role="status">Загружаем занятия…</p>}
     <div className="catalog-tools"><h2>Занятия в расписании</h2>

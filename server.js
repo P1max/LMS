@@ -22,7 +22,7 @@ const { attachChat } = require('./realtime/chat');
 const { attachLearningUpdates } = require('./realtime/learning');
 
 const { connectRedis, redisReady } = require('./features/accounts/redis');
-const { validateTimeZone } = require('./features/journal/excel/workbook');
+const { validateTimeZone } = require('./features/journal/scheduleTime');
 const { checkMailConfig } = require('./features/accounts/mail');
 
 const app = express();
@@ -91,6 +91,7 @@ app.use('/materials', materialsRoutes);
 app.use('/journal', journalRoutes);
 app.use('/discussions', discussionRoutes);
 app.use('/academic', academicRoutes);
+app.use('/facilities', require('./features/facilities/routes'));
 app.use('/notifications', notificationRoutes);
 
 app.use(notFoundHandler);

@@ -1,3 +1,4 @@
+const { roomLabel } = require('../facilities/store');
 const { rows } = require('../academic/store');
 
 function studentSchedulePredicate(meeting) {
@@ -9,10 +10,12 @@ function studentSchedulePredicate(meeting) {
 
 const studentMeetings = `
   SELECT meeting.id, meeting.title, course.title AS "courseTitle", meeting."startsAt",
-    meeting."durationMinutes", meeting.room, meeting."cancelledAt",
+    meeting."durationMinutes", ${roomLabel('room', 'building')} AS room, meeting."cancelledAt",
     record.attendance, record.grade,
     ${studentSchedulePredicate('meeting')} AS "inCurrentSchedule"
   FROM "ClassMeetings" meeting
+  JOIN "CampusRooms" room ON room.id = meeting."roomId"
+  JOIN "CampusBuildings" building ON building.id = room."buildingId"
   JOIN "Courses" course ON course.id = meeting."courseId"
   LEFT JOIN "ClassRecords" record ON record."meetingId" = meeting.id AND record."studentId" = :userId
 `;
