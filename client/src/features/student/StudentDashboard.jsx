@@ -24,7 +24,7 @@ function Upcoming({ meetings }) {
         </div>
         <div className="student-meeting">
           <Link to={meetingLink(meeting.id)}>{meeting.title}</Link>
-          <p>{meeting.courseTitle}</p>
+          <p>{meeting.courseTitle}{meeting.subgroup && ` · подгруппа ${meeting.subgroup}`}</p>
           <p>{meeting.room} · {meeting.durationMinutes} мин.</p>
         </div>
         {meeting.inProgress && <span className="student-in-progress">Идёт сейчас</span>}
@@ -78,7 +78,7 @@ function StudentGlance({ data }) {
 
 export default function StudentDashboard({ account }) {
   const [revision, setRevision] = useState(0);
-  const { data, loading, error } = useResource('/journal/dashboard', revision, account.id);
+  const { data, loading, error } = useResource('/journal/dashboard', revision, `${account.id}:${account.groupId}:${account.subgroup}`);
 
   useEffect(() => {
     const refresh = () => setRevision((current) => current + 1);
@@ -99,7 +99,7 @@ export default function StudentDashboard({ account }) {
         <h1>Личный кабинет</h1>
         {account.displayName && <p>{account.displayName}</p>}
       </div>
-      <span>{account.groupName ? `Группа ${account.groupName}` : 'Учебная группа не назначена'}</span>
+      <span>{account.groupName ? `Группа ${account.groupName}${account.subgroup ? ` · подгруппа ${account.subgroup}` : ''}` : 'Учебная группа не назначена'}</span>
     </header>
     {loading && !data && <p role="status">Загружаем расписание и журнал…</p>}
     {error && <div className="student-load-error" role="alert">

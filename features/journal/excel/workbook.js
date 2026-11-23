@@ -9,7 +9,7 @@ const SHEET = 'Расписание';
 const MAX_ROWS = 500;
 const columns = [
   ['groupName', 'Группа', 25], ['courseId', 'Код курса', 13], ['courseTitle', 'Курс', 35],
-  ['title', 'Тема', 45], ['startsAt', 'Начало', 32], ['durationMinutes', 'Минут', 11], ['room', 'Аудитория', 29], ['roomId', 'Код аудитории', 19],
+  ['title', 'Тема', 45], ['startsAt', 'Начало', 32], ['durationMinutes', 'Минут', 11], ['room', 'Аудитория', 29], ['roomId', 'Код аудитории', 19], ['subgroup', 'Подгруппа', 14],
 ];
 
 function verifyZip(buffer) {
@@ -61,9 +61,10 @@ async function readSchedule(buffer) {
     fail(400, 'Не удалось открыть книгу .xlsx. Проверьте файл, размер и отсутствие внешних связей');
   }
   const sheet = workbook.getWorksheet(SHEET);
-  const lastHeader = sheet?.getCell(1, columns.length).value;
-  if (!sheet || columns.slice(0, -1).some(([, heading], index) => sheet.getCell(1, index + 1).value !== heading) ||
-      (lastHeader !== null && lastHeader !== columns.at(-1)[1])) {
+  if (!sheet || columns.some(([, heading], index) => {
+    const value = sheet.getCell(1, index + 1).value;
+    return index < 7 ? value !== heading : value !== null && value !== heading;
+  })) {
     fail(400, 'Нужен лист «Расписание» с заголовками из шаблона');
   }
   const drafts = [];
@@ -77,7 +78,7 @@ async function readSchedule(buffer) {
     const unsafe = values.some((value) => value !== null && typeof value === 'object' && !(value instanceof Date));
     drafts.push({
       ...rowData, number, groupName: typeof rowData.groupName === 'string' ? rowData.groupName.trim() : '',
-      courseId: integer(rowData.courseId), roomId: integer(rowData.roomId), startsAt: startsAt(dateValue), durationMinutes: integer(rowData.durationMinutes),
+      courseId: integer(rowData.courseId), roomId: integer(rowData.roomId), subgroup: rowData.subgroup, startsAt: startsAt(dateValue), durationMinutes: integer(rowData.durationMinutes),
       invalid: unsafe ? 'Замените формулы, ссылки и ошибки Excel обычными значениями' : null,
     });
   });
@@ -119,6 +120,7 @@ async function writeSchedule(meetings, assignments, rooms) {
     ['Название курса помогает читать файл. При импорте курс определяется по его коду.'],
     [`Начало как дата Excel или текст 2027-02-15 09:00. Часовой пояс: ${zone}.`],
     ['Код аудитории скопируйте с листа «Аудитории». Если код пуст, укажите точное название из справочника.'],
+    ['Подгруппа: 1 или 2. Оставьте ячейку пустой для пары всей группы.'],
     [`Длительность — от 5 до 480 минут. Импорт — до ${MAX_ROWS} занятий за раз.`],
     ['Пример: ИТ-21 | 3 | Базы данных | Практика по SQL | 2027-02-15 09:00 | 90 | Корпус А / 203 | 12'],
   ]);

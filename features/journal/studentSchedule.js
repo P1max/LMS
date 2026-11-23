@@ -2,7 +2,7 @@ const { roomLabel } = require('../facilities/store');
 const { rows } = require('../academic/store');
 
 function studentSchedulePredicate(meeting) {
-  return `(${meeting}."groupId" = :groupId OR (${meeting}."groupId" IS NULL AND EXISTS (
+  return `((${meeting}."groupId" = :groupId AND (${meeting}.subgroup IS NULL OR ${meeting}.subgroup = :subgroup)) OR (${meeting}."groupId" IS NULL AND EXISTS (
     SELECT 1 FROM "Enrollments" enrollment
     WHERE enrollment."userId" = :userId AND enrollment."courseId" = ${meeting}."courseId"
   )))`;
@@ -10,7 +10,7 @@ function studentSchedulePredicate(meeting) {
 
 const studentMeetings = `
   SELECT meeting.id, meeting.title, course.title AS "courseTitle", meeting."startsAt",
-    meeting."durationMinutes", ${roomLabel('room', 'building')} AS room, meeting."cancelledAt",
+    meeting."durationMinutes", meeting.subgroup, ${roomLabel('room', 'building')} AS room, meeting."cancelledAt",
     record.attendance, record.grade,
     ${studentSchedulePredicate('meeting')} AS "inCurrentSchedule"
   FROM "ClassMeetings" meeting
@@ -20,13 +20,13 @@ const studentMeetings = `
   LEFT JOIN "ClassRecords" record ON record."meetingId" = meeting.id AND record."studentId" = :userId
 `;
 
-async function dashboardForStudent({ id, groupId }) {
+async function dashboardForStudent({ id, groupId, subgroup }) {
   const [dashboard] = await rows(`
     WITH visible AS MATERIALIZED (
       SELECT * FROM (${studentMeetings}) meetings
       WHERE "inCurrentSchedule" OR attendance IS NOT NULL OR grade IS NOT NULL
     ), upcoming AS (
-      SELECT id, title, "courseTitle", "startsAt", "durationMinutes", room,
+      SELECT id, title, "courseTitle", "startsAt", "durationMinutes", room, subgroup,
         "startsAt" <= now() AS "inProgress"
       FROM visible
       WHERE "inCurrentSchedule" AND "cancelledAt" IS NULL
@@ -56,11 +56,11 @@ async function dashboardForStudent({ id, groupId }) {
       COALESCE((SELECT json_agg(absences ORDER BY "startsAt" DESC, id DESC) FROM absences), '[]'::json) AS absences,
       (SELECT count(*)::integer FROM absence_window WHERE attendance = 'absent') AS "unexcusedCount",
       (SELECT count(*)::integer FROM absence_window WHERE attendance = 'excused') AS "excusedCount"
-  `, { userId: id, groupId });
+  `, { userId: id, groupId, subgroup });
   return dashboard;
 }
 
-async function calendarForStudent({ id, groupId }) {
+async function calendarForStudent({ id, groupId, subgroup }) {
   return rows(`
     SELECT id, title, "courseTitle", "startsAt", "durationMinutes", room
     FROM (${studentMeetings}) meetings
@@ -68,7 +68,7 @@ async function calendarForStudent({ id, groupId }) {
       AND "startsAt" + make_interval(mins => "durationMinutes") > now()
       AND "startsAt" < now() + interval '90 days'
     ORDER BY "startsAt", id
-  `, { userId: id, groupId });
+  `, { userId: id, groupId, subgroup });
 }
 
 module.exports = { studentSchedulePredicate, dashboardForStudent, calendarForStudent };

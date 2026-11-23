@@ -12,7 +12,8 @@ router.get('/', async (req, res) => {
       COALESCE((
         SELECT json_agg(item ORDER BY item.id DESC) FROM (
           SELECT notice.id, notice.kind, notice."meetingId", notice."createdAt", notice."readAt",
-            CASE WHEN notice.kind = 'journal' OR meeting."groupId" = student."groupId" THEN meeting.title END AS title
+            CASE WHEN notice.kind = 'journal' OR (meeting."groupId" = student."groupId"
+                AND (meeting.subgroup IS NULL OR meeting.subgroup = student.subgroup)) THEN meeting.title END AS title
           FROM "Notifications" notice
           JOIN "Users" student ON student.id = notice."userId"
           LEFT JOIN "ClassMeetings" meeting ON meeting.id = notice."meetingId"

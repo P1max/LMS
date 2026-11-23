@@ -3,6 +3,7 @@ const { DateTime } = require('luxon');
 const { isAdmin } = require('../../middleware/auth');
 const { fail, rows } = require('../academic/store');
 const { meetingEnd, roomLabel } = require('../facilities/store');
+const { subgroupOverlap } = require('./subgroups');
 const { scheduleZone } = require('./scheduleTime');
 
 const router = express.Router();
@@ -22,7 +23,7 @@ router.get('/', isAdmin, async (req, res) => {
   const data = await rows(`
     WITH schedule AS MATERIALIZED (
       SELECT meeting.id, meeting.title, meeting."startsAt", ${meetingEnd('meeting')} AS "endsAt",
-        meeting."roomId", meeting."groupId", academic_group.name AS "groupName", teacher.id AS "teacherId",
+        meeting."roomId", meeting."groupId", meeting.subgroup, academic_group.name AS "groupName", teacher.id AS "teacherId",
         ${roomLabel('room', 'building')} AS room, room.capacity, room.enabled, building."legacy"
       FROM "ClassMeetings" meeting
       JOIN "CampusRooms" room ON room.id = meeting."roomId"
@@ -40,16 +41,18 @@ router.get('/', isAdmin, async (req, res) => {
       ) resource(kind, id)
       WHERE resource.id IS NOT NULL
     ), seat_counts AS (
-      SELECT "groupId", count(*)::integer AS seats FROM "Users"
+      SELECT "groupId", count(*)::integer AS seats,
+        count(*) FILTER (WHERE subgroup = 1)::int AS first, count(*) FILTER (WHERE subgroup = 2)::int AS second FROM "Users"
       WHERE role = 'student' AND "groupId" IN (SELECT "groupId" FROM schedule) GROUP BY "groupId"
     ), issues AS (
       SELECT meeting.id AS "meetingId", meeting.title, meeting."startsAt", meeting."groupName", meeting.room,
         checkup.kind, checkup.detail, NULL::int AS "otherMeetingId"
       FROM schedule meeting LEFT JOIN seat_counts seat_count ON seat_count."groupId" = meeting."groupId"
+      CROSS JOIN LATERAL (SELECT CASE meeting.subgroup WHEN 1 THEN seat_count.first WHEN 2 THEN seat_count.second ELSE seat_count.seats END AS seats) size
       CROSS JOIN LATERAL (VALUES
         ('unassigned', meeting."groupId" IS NOT NULL AND meeting."teacherId" IS NULL, NULL::text),
         ('legacy', meeting."legacy", NULL::text),
-        ('capacity', seat_count.seats > meeting.capacity, seat_count.seats || ' студентов на ' || meeting.capacity || ' мест'),
+        ('capacity', size.seats > meeting.capacity, size.seats || ' студентов на ' || meeting.capacity || ' мест'),
         ('closed', NOT meeting.enabled, 'Аудитория выведена из расписания')
       ) checkup(kind, applies, detail)
       WHERE checkup.applies
@@ -61,6 +64,7 @@ router.get('/', isAdmin, async (req, res) => {
       SELECT meeting.id, meeting.title, meeting."startsAt", meeting."groupName", meeting.room, meeting.kind,
         'Одновременно с «' || other.title || '» · ' || other.room, other.id
       FROM occupied meeting JOIN occupied other ON meeting.kind = other.kind AND meeting."resourceId" = other."resourceId"
+        AND (meeting.kind <> 'group' OR ${subgroupOverlap('meeting', 'other')})
         AND meeting.id < other.id AND meeting."startsAt" < other."endsAt" AND other."startsAt" < meeting."endsAt"
     )
     SELECT * FROM issues ORDER BY "startsAt", "meetingId", kind, "otherMeetingId" LIMIT 201

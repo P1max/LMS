@@ -337,3 +337,51 @@
 .schedule-audit-list { list-style: none; padding: 0; margin: .65rem 0 0; max-height: 26rem; overflow: auto; }
 .schedule-audit-list li { display: flex; justify-content: space-between; align-items: center; gap: .65rem; flex-wrap: wrap; overflow-wrap: anywhere; border-top: 1px solid var(--line); padding: .55rem 0; }
 .schedule-audit-list p { margin: .15rem 0; }
+
+.planning-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1rem; margin: .7rem 0 1rem; }
+.planning-heading h1 { margin: 0; }
+.planning-grid { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.15fr); align-items: start; gap: 1rem; }
+.planning-side { display: grid; gap: .9rem; min-width: 0; }
+.planning-surface { min-width: 0; overflow-wrap: anywhere; background: #fff; border: 1px solid var(--line); border-radius: .65rem; padding: 1rem; }
+.planning-surface h2 { font-size: 1.25rem; margin: 0 0 .6rem; }
+.planning-surface h3 { font-size: 1.1rem; margin: 0; }
+.planning-surface p { margin: .55rem 0; }
+.planning-hint { color: #466275; }
+.planning-form { display: grid; gap: .6rem; justify-items: start; margin-top: .7rem; }
+.planning-form label, .planning-term-range { width: 100%; min-width: 0; }
+.planning-term-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.planning-exceptions ul { list-style: none; padding: 0; margin: .7rem 0 0; max-height: 18rem; overflow: auto; }
+.planning-exceptions li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; border-top: 1px solid var(--line); padding: .6rem 0; }
+.planning-exceptions li p { margin: 0; }
+.planning-rule { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: .7rem 0; border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; }
+.planning-rule legend { font-weight: 720; padding: 0 .35rem; }
+.planning-basics { background: #eef5f8; }
+.planning-wide { grid-column: 1 / -1; }
+.planning-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .8rem; }
+.planning-preview { border-top: 2px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
+.planning-dates { padding: 0; list-style: none; max-height: 29rem; overflow: auto; margin: .7rem 0; }
+.planning-dates li { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; align-items: start; gap: .75rem; padding: .65rem .15rem .65rem .6rem; border-bottom: 1px solid var(--line); border-left: 3px solid #a5becc; }
+.planning-dates li.planning-date-ready { border-left-color: #408668; }
+.planning-dates li.planning-date-conflict, .planning-dates li.planning-date-invalid { border-left-color: #ad4934; background: #fff7f2; }
+.planning-dates time { display: grid; text-transform: uppercase; font-size: .79rem; color: #466275; }
+.planning-dates time span { font-size: 1rem; color: var(--ink); }
+.planning-dates p { margin: .15rem 0; font-size: .88rem; }
+.planning-state { font-size: .83rem; font-weight: 750; }
+@media (max-width: 935px) { .planning-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  .planning-rule, .planning-term-range { grid-template-columns: minmax(0, 1fr); }
+  .planning-dates li { grid-template-columns: 4.6rem minmax(0, 1fr); }
+  .planning-state { grid-column: 2; }
+}
+
+.planning-months { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(13rem, 1fr); gap: .65rem; overflow-x: auto; margin: .7rem 0; padding-bottom: .3rem; }
+.planning-month { padding: .65rem; border: 1px solid var(--line); border-radius: .4rem; max-width: 23rem; }
+.planning-month h4 { margin: 0 0 .45rem; text-transform: capitalize; }
+.planning-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .18rem; text-align: center; align-items: center; }
+.planning-calendar-weekday { font-size: .74rem; color: #466275; }
+.planning-calendar-day { padding: .15rem 0; border-radius: .25rem; color: #466275; font-size: .82rem; min-height: 1.6rem; }
+button.planning-calendar-day { font-weight: 700; }
+button.planning-calendar-day.is-planned { background: #e5f2ea; color: #155838; }
+button.planning-calendar-day.is-skipped { background: #edf2f7; color: #354f61; }
+button.planning-calendar-day.has-issue { background: #ffeadf; color: #942f1c; }
+button.planning-calendar-day[aria-pressed="true"] { outline: 2px solid var(--action); outline-offset: 1px; }

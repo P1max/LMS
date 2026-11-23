@@ -10,6 +10,7 @@ function publicUser(user) {
     email: user.email,
     role: user.role,
     groupId: user.groupId,
+    subgroup: user.subgroup,
   };
 }
 

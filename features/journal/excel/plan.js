@@ -4,13 +4,16 @@ const { zone } = require('./workbook');
 const { rows, validId } = require('../../academic/store');
 const { meetingFields, resourceLabels, storedOverlaps } = require('../meetingStore');
 
+const { sameGroupAudience } = require('../subgroups');
 const { roomCatalog, matchRoom, roomLabel } = require('../../facilities/store');
 
 const assignmentsQuery = `
   SELECT academic_group.id AS "groupId", academic_group.name AS "groupName",
     course.id AS "courseId", course.title AS "courseTitle", teacher.id AS "teacherId",
     teacher.email AS "teacherEmail",
-    (SELECT count(*)::int FROM "Users" student WHERE student.role = 'student' AND student."groupId" = academic_group.id) AS "groupSize"
+    (SELECT count(*)::int FROM "Users" student WHERE student.role = 'student' AND student."groupId" = academic_group.id) AS "groupSize",
+    (SELECT count(*)::int FROM "Users" student WHERE student."groupId" = academic_group.id AND student.subgroup = 1) AS "subgroup1Size",
+    (SELECT count(*)::int FROM "Users" student WHERE student."groupId" = academic_group.id AND student.subgroup = 2) AS "subgroup2Size"
   FROM "TeachingAssignments" assignment
   JOIN "AcademicGroups" academic_group ON academic_group.id = assignment."groupId"
   JOIN "Courses" course ON course.id = assignment."courseId" AND course.status = 'published'
@@ -18,7 +21,7 @@ const assignmentsQuery = `
 `;
 const pairKey = (name, id) => `${name.trim().toLowerCase()}\0${id}`;
 const matchKey = (meeting) => JSON.stringify([
-  meeting.groupId, meeting.courseId, meeting.startsAt, meeting.durationMinutes, meeting.title, meeting.roomId,
+  meeting.groupId, meeting.subgroup, meeting.courseId, meeting.startsAt, meeting.durationMinutes, meeting.title, meeting.roomId,
 ]);
 
 function assignments(transaction) {
@@ -28,7 +31,7 @@ function assignments(transaction) {
 function exportedMeetings(from, until, groupId) {
   return rows(`
     SELECT scheduled."groupName", scheduled."courseId", scheduled."courseTitle",
-      meeting.title, ${roomLabel('room', 'building')} AS room, meeting."roomId", meeting."startsAt", meeting."durationMinutes"
+      meeting.title, ${roomLabel('room', 'building')} AS room, meeting."roomId", meeting.subgroup, meeting."startsAt", meeting."durationMinutes"
     FROM "ClassMeetings" meeting
     JOIN "CampusRooms" room ON room.id = meeting."roomId"
     JOIN "CampusBuildings" building ON building.id = room."buildingId"
@@ -45,7 +48,7 @@ function sheetConflict(first, second) {
   const secondStart = Date.parse(second.startsAt);
   if (firstStart >= secondStart + second.durationMinutes * 60000 || secondStart >= firstStart + first.durationMinutes * 60000) return [];
   return [
-    first.groupId === second.groupId && 'group',
+    sameGroupAudience(first, second) && 'group',
     first.roomId === second.roomId && 'room',
     first.teacherId === second.teacherId && 'teacher',
   ].filter(Boolean);
@@ -75,8 +78,10 @@ async function analyze(drafts, userId, transaction) {
       const room = matchRoom(rooms, row.roomId, row.room);
       const meeting = { number: row.number, ...meetingFields(row), ...assignment, roomId: room.id, room: room.label };
       entry.room = room.label;
-      if (room.capacity && room.capacity < assignment.groupSize) {
-        entry.details.push(`Вместимость ${room.capacity}, в группе ${assignment.groupSize} зарегистрированных студентов`);
+      entry.subgroup = meeting.subgroup;
+      const groupSize = meeting.subgroup === 1 ? assignment.subgroup1Size : meeting.subgroup === 2 ? assignment.subgroup2Size : assignment.groupSize;
+      if (room.capacity && room.capacity < groupSize) {
+        entry.details.push(`Вместимость ${room.capacity}, зарегистрировано студентов: ${groupSize}`);
       }
       Object.assign(entry, { status: 'ready', courseTitle: assignment.courseTitle, groupName: assignment.groupName, teacherEmail: assignment.teacherEmail });
       const key = matchKey(meeting);
@@ -137,4 +142,4 @@ async function analyze(drafts, userId, transaction) {
   return { entries, summary, ready, preview };
 }
 
-module.exports = { assignments, exportedMeetings, analyze };
+module.exports = { assignments, exportedMeetings, analyze, matchKey, sheetConflict };

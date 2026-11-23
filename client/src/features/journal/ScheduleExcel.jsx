@@ -112,7 +112,7 @@ export default function ScheduleExcel({ accountId, groups, onSaved }) {
           <thead><tr><th scope="col">Строка</th><th scope="col">Занятие</th><th scope="col">Начало и аудитория</th><th scope="col">Результат</th></tr></thead>
           <tbody>{visible.map((entry) => <tr key={entry.number}>
             <th scope="row">{entry.number}</th>
-            <td><strong>{entry.title || 'Без темы'}</strong><br />{[entry.groupName, entry.courseTitle, entry.teacherEmail].filter(Boolean).join(' · ')}</td>
+            <td><strong>{entry.title || 'Без темы'}</strong><br />{[entry.groupName, entry.subgroup && `подгруппа ${entry.subgroup}`, entry.courseTitle, entry.teacherEmail].filter(Boolean).join(' · ')}</td>
             <td>{entry.startsAt && dateFormat.format(new Date(entry.startsAt))}{entry.durationMinutes && ` · ${entry.durationMinutes} мин.`}<br />{entry.room}</td>
             <td><strong className={`excel-${entry.status}`}>{labels[entry.status]}</strong>
               {!!entry.details.length && <ul>{entry.details.map((item) => <li key={item}>{item}</li>)}</ul>}</td>

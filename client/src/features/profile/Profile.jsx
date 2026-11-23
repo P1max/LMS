@@ -73,7 +73,7 @@ export default function Profile({ account, avatar, onUpdate, onPasswordChanged }
         </div>
         <dl>
           <div><dt>Роль</dt><dd>{roles[account.role]}{account.isGroupLeader && ' · староста'}</dd></div>
-          {account.role === 'student' && <div><dt>Учебная группа</dt><dd>{account.groupName || 'Ожидает назначения'}</dd></div>}
+          {account.role === 'student' && <div><dt>Учебная группа</dt><dd>{account.groupName || 'Ожидает назначения'}{account.subgroup && ` · подгруппа ${account.subgroup}`}</dd></div>}
         </dl>
       </section>
       <section className="profile-card" aria-label="Настройки профиля">

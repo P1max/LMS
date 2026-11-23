@@ -8,17 +8,21 @@ const roleLabels = { student: 'Студент', teacher: 'Преподавате
 
 function UserEditor({ user, groups, disabled, save, ownAccount }) {
   const [role, setRole] = useState(user.role);
+  const [group, setGroup] = useState(String(user.groupId ?? ''));
+  const [subgroup, setSubgroup] = useState(String(user.subgroup ?? ''));
   return <form className="academic-row" onSubmit={(event) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    save(`/academic/users/${user.id}`, { role, groupId: role === 'student' && data.get('groupId') ? Number(data.get('groupId')) : null }, 'put', 'Доступ пользователя обновлён');
+    save(`/academic/users/${user.id}`, { role, groupId: role === 'student' && group ? Number(group) : null, subgroup: role === 'student' && group && subgroup ? Number(subgroup) : null }, 'put', 'Доступ пользователя обновлён');
   }}>
     <strong>{user.email}{ownAccount && ' (вы)'}</strong>
     <label>Роль<select value={role} onChange={(event) => setRole(event.target.value)} disabled={ownAccount}>
       {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
     </select></label>
-    <label>Учебная группа<select name="groupId" disabled={role !== 'student'} defaultValue={user.groupId ?? ''}>
+    <label>Учебная группа<select name="groupId" disabled={role !== 'student'} value={group} onChange={(event) => { setGroup(event.target.value); setSubgroup(''); }}>
       <option value="">Без группы</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+    </select></label>
+    <label>Подгруппа<select disabled={role !== 'student' || !group} value={subgroup} onChange={(event) => setSubgroup(event.target.value)}>
+      <option value="">Не назначена</option><option value="1">Первая</option><option value="2">Вторая</option>
     </select></label>
     <button className="studio-outline" disabled={disabled || ownAccount}>Сохранить доступ</button>
   </form>;
@@ -64,7 +68,7 @@ function GroupEditor({ group, users, assignments, courses, disabled, save }) {
       <button className="studio-primary" disabled={disabled || !teachers.length}>Назначить</button>
     </form>
     <details><summary>Состав группы · {members.length}</summary>
-      {members.length ? <ul>{members.map(({ id, email }) => <li key={id}>{email}{id === group.leaderId && ' · Староста'}</li>)}</ul> : <p>Добавьте студентов через раздел «Пользователи».</p>}
+      {members.length ? <ul>{members.map(({ id, email, subgroup }) => <li key={id}>{email}{subgroup && ` · подгруппа ${subgroup}`}{id === group.leaderId && ' · Староста'}</li>)}</ul> : <p>Добавьте студентов через раздел «Пользователи».</p>}
     </details>
   </section>;
 }
@@ -122,7 +126,7 @@ export default function AcademicAdmin({ account }) {
         <h2>Пользователи</h2>
         <label>Поиск по почте<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         {users.data.filter((user) => user.email.toLowerCase().includes(search.trim().toLowerCase())).map((user) => (
-          <UserEditor key={`${user.id}:${user.role}:${user.groupId}`} user={user} groups={groups.data.groups} disabled={disabled} save={save} ownAccount={user.id === account.id} />
+          <UserEditor key={`${user.id}:${user.role}:${user.groupId}:${user.subgroup}`} user={user} groups={groups.data.groups} disabled={disabled} save={save} ownAccount={user.id === account.id} />
         ))}
       </section>
     </>}

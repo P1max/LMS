@@ -11,7 +11,7 @@ async function readSession(token) {
   }
   if (!validId(claims?.id) || !Number.isInteger(claims.exp)) return null;
   const user = await User.findByPk(claims.id, {
-    attributes: ['id', 'email', 'role', 'groupId', 'sessionVersion'], raw: true,
+    attributes: ['id', 'email', 'role', 'groupId', 'subgroup', 'sessionVersion'], raw: true,
   });
   // Tokens issued before the migration stay valid until they expire or the password changes.
   if (!user || user.sessionVersion !== (claims.version ?? 0)) return null;

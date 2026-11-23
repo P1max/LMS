@@ -1,12 +1,12 @@
 const { User } = require('../models');
 const { rows } = require('../features/academic/store');
 
-const PUBLIC_USER_ATTRIBUTES = ['id', 'email', 'role', 'groupId', 'createdAt', 'updatedAt'];
+const PUBLIC_USER_ATTRIBUTES = ['id', 'email', 'role', 'groupId', 'subgroup', 'createdAt', 'updatedAt'];
 
 async function getProfile(req, res, next) {
   try {
     const [user] = await rows(`
-      SELECT student.id, student.email, student.role, student."groupId", student."createdAt", student."updatedAt",
+      SELECT student.id, student.email, student.role, student."groupId", student.subgroup, student."createdAt", student."updatedAt",
         student."displayName", student."emailVerifiedAt", avatar.version AS "avatarVersion",
         academic_group.name AS "groupName", COALESCE(academic_group."leaderId" = student.id, false) AS "isGroupLeader"
       FROM "Users" student LEFT JOIN "AcademicGroups" academic_group ON academic_group.id = student."groupId"

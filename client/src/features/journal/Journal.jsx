@@ -15,7 +15,7 @@ const dateLabel = new Intl.DateTimeFormat('ru', { dateStyle: 'long', timeStyle: 
 const showDate = (value) => dateLabel.format(new Date(value));
 
 export function Schedule({ account }) {
-  const { data, loading, error } = useResource('/journal/schedule', 0, account.id);
+  const { data, loading, error } = useResource('/journal/schedule', 0, `${account.id}:${account.groupId}:${account.subgroup}`);
   const [params] = useSearchParams();
   const meetingId = params.get('meeting');
   const meetings = meetingId ? data?.filter(({ id }) => String(id) === meetingId) : data;
@@ -24,7 +24,7 @@ export function Schedule({ account }) {
       <h1>Моё расписание</h1>
       <ScheduleExport />
     </header>
-    <p>{account.groupName ? `Группа ${account.groupName}. Посещаемость и оценки отображаются рядом с занятиями.` : 'Расписание учебных занятий и ваши отметки.'}</p>
+    <p>{account.groupName ? `Группа ${account.groupName}${account.subgroup ? ` · подгруппа ${account.subgroup}` : ''}. Посещаемость и оценки отображаются рядом с занятиями.` : 'Расписание учебных занятий и ваши отметки.'}</p>
     {loading && <p role="status">Загружаем расписание…</p>}
     {error && <p role="alert">{error}</p>}
     {meetingId && <p><Link to="/schedule">Показать все занятия</Link></p>}
@@ -39,7 +39,7 @@ function MeetingList({ meetings, journal = false, editable = false, onEdit }) {
     <li key={meeting.id}>
       <div><time dateTime={meeting.startsAt}>{showDate(meeting.startsAt)}</time>
         {meeting.cancelledAt && <p className="meeting-cancelled">Отменено</p>}</div>
-      <div><h3>{meeting.title}</h3><p>{meeting.courseTitle}{meeting.groupName && ` / ${meeting.groupName}`}</p>
+      <div><h3>{meeting.title}</h3><p>{meeting.courseTitle}{meeting.groupName && ` / ${meeting.groupName}`}{meeting.subgroup && ` · подгруппа ${meeting.subgroup}`}</p>
         <p>{meeting.room} / {meeting.durationMinutes} мин.</p></div>
       {journal ? <div className="meeting-actions">
         <Link className="studio-outline" to={`/journal/${meeting.id}`}>Открыть журнал</Link>
@@ -52,6 +52,7 @@ function MeetingList({ meetings, journal = false, editable = false, onEdit }) {
 
 function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefill, editing, onEdit, onSaved }) {
   const [groupId, setGroupId] = useState('');
+  const [subgroup, setSubgroup] = useState(String(editing?.subgroup ?? ''));
   const [buildingId, setBuildingId] = useState('');
   const [roomId, setRoomId] = useState(editing?.roomId ? String(editing.roomId) : prefill.roomId);
   const [startsAt, setStartsAt] = useState(editing ? campusInputDate(editing.startsAt, facilities.zone) : prefill.at);
@@ -65,7 +66,8 @@ function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefi
   const slot = useResource(slotPath, 0, accountId);
   const selectedRoom = facilities.rooms.find(({ id }) => String(id) === roomId);
   const selectedGroup = groups.groups.find(({ id }) => id === (editing?.groupId ?? Number(groupId)));
-  const shortCapacity = selectedRoom?.capacity && selectedGroup?.studentCount > selectedRoom.capacity;
+  const studentCount = subgroup === '1' ? selectedGroup?.subgroup1Count : subgroup === '2' ? selectedGroup?.subgroup2Count : selectedGroup?.studentCount;
+  const shortCapacity = selectedRoom?.capacity && studentCount > selectedRoom.capacity;
 
   const [result, setResult] = useState({});
   const [busy, setBusy] = useState(false);
@@ -92,12 +94,13 @@ function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefi
     event.preventDefault();
     const form = event.currentTarget;
     const fields = Object.fromEntries(new FormData(form));
-    const data = { ...fields, startsAt, roomId: Number(roomId), durationMinutes: duration };
+    const data = { ...fields, startsAt, roomId: Number(roomId), subgroup: subgroup ? Number(subgroup) : null, durationMinutes: duration };
     const saved = await save(editing ? `/journal/meetings/${editing.id}` : '/journal/meetings', data,
       editing ? 'put' : 'post', editing ? 'Расписание обновлено' : 'Занятие добавлено');
     if (saved && !editing) {
       form.reset();
       setGroupId('');
+      setSubgroup('');
       setRoomId('');
       setStartsAt('');
       setDurationMinutes('90');
@@ -117,6 +120,9 @@ function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefi
         <label>Курс<select key={groupId} name="courseId" required defaultValue=""><option value="" disabled>Выберите курс</option>
           {selectedCourses.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}</select></label>
       </>}
+      {(!editing || editing.groupId) && <label>Подгруппа<select value={subgroup} onChange={(event) => setSubgroup(event.target.value)}>
+        <option value="">Вся группа</option><option value="1">Первая</option><option value="2">Вторая</option>
+      </select></label>}
       <label>Тема<input name="title" maxLength={120} defaultValue={editing?.title} required /></label>
       <label>Начало ({facilities.zone})<input name="startsAt" type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} required /></label>
       <label>Корпус<select value={buildingId} onChange={(event) => { setBuildingId(event.target.value); setRoomId(''); }}>
@@ -135,7 +141,7 @@ function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefi
     </form>
     {!chosenRooms.length && <p>Подходящих аудиторий нет. Откройте <Link to="/facilities">справочник аудиторий</Link>.</p>}
     {shortCapacity && <p className="studio-error" role="status">
-      Вместимость аудитории: {selectedRoom.capacity}. В группе зарегистрировано студентов: {selectedGroup.studentCount}.
+      Вместимость аудитории: {selectedRoom.capacity}. В группе зарегистрировано студентов: {studentCount}.
     </p>}
     {slot.data?.slot && <p role="status" className={slot.data.slot.available ? 'studio-success' : 'studio-error'}>
       {slot.data.slot.available ? 'Аудитория свободна в выбранное время' : `Аудитория недоступна · ${slot.data.slot.reason}`}
@@ -174,7 +180,9 @@ export function Journal({ account }) {
   const filters = new Map(rows.map(({ groupId, groupName }) => [String(groupId), groupName || 'Без группы']));
   const error = groups.error || courses.error || facilities.error || meetings.error;
   return <main className="studio-container">
-    <h1>Журнал занятий</h1>
+    <header className="planning-heading"><h1>Журнал занятий</h1>
+      {admin && <Link className="studio-primary" to="/planning">Планирование семестра</Link>}
+    </header>
     {!admin && <p>{account.role === 'teacher' ? 'Занятия назначенных групп и курсов.' : 'Посещаемость вашей группы. Можно отметить отсутствие «Н».'}</p>}
     {admin && groups.data && <ScheduleExcel accountId={account.id} groups={groups.data.groups} onSaved={() => setRevision((current) => current + 1)} />}
     {admin && facilities.data && <ScheduleAudit accountId={account.id} zone={facilities.data.zone} revision={revision} onEdit={async (id) => {

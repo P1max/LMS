@@ -1,5 +1,6 @@
 const express = require('express');
 const { authenticate, isAdmin } = require('../../middleware/auth');
+const { subgroupValue } = require('../journal/subgroups');
 const { validId, fail, rows, asAdmin } = require('./store');
 
 const { rosterEmails, reviewRoster, addRoster } = require('./roster');
@@ -15,7 +16,9 @@ router.delete('/teacher-invitations/:invitationId', revokeInvitation);
 router.get('/groups', async (_req, res) => {
   const [groups, assignments] = await Promise.all([
     rows(`SELECT academic_group.id, academic_group.name, academic_group."leaderId",
-      count(student.id)::int AS "studentCount"
+      count(student.id)::int AS "studentCount",
+      count(student.id) FILTER (WHERE student.subgroup = 1)::int AS "subgroup1Count",
+      count(student.id) FILTER (WHERE student.subgroup = 2)::int AS "subgroup2Count"
       FROM "AcademicGroups" academic_group LEFT JOIN "Users" student
         ON student."groupId" = academic_group.id AND student.role = 'student'
       GROUP BY academic_group.id ORDER BY academic_group.name`),
@@ -82,11 +85,13 @@ router.put('/groups/:groupId', async (req, res) => {
 router.put('/users/:userId', async (req, res) => {
   const { userId } = req.params;
   const { role, groupId } = req.body ?? {};
+  const requestedSubgroup = subgroupValue(req.body?.subgroup);
   if (!validId(userId) || !['student', 'teacher', 'admin'].includes(role) ||
-      (groupId !== null && (role !== 'student' || !validId(groupId)))) fail(400, 'Проверьте роль и группу');
+      (groupId !== null && (role !== 'student' || !validId(groupId))) ||
+      (requestedSubgroup !== null && (role !== 'student' || groupId === null))) fail(400, 'Проверьте роль и группу');
   const user = await asAdmin(req.user, async (transaction) => {
     if (Number(userId) === req.user.id && role !== 'admin') fail(409, 'Нельзя снять роль со своего аккаунта');
-    const [current] = await rows('SELECT id, role, "groupId" FROM "Users" WHERE id = :userId', { userId }, transaction);
+    const [current] = await rows('SELECT id, role, "groupId", subgroup FROM "Users" WHERE id = :userId', { userId }, transaction);
     if (!current) fail(404, 'Пользователь не найден');
     if (groupId !== null) {
       const [group] = await rows('SELECT id FROM "AcademicGroups" WHERE id = :groupId', { groupId }, transaction);
@@ -99,8 +104,10 @@ router.put('/users/:userId', async (req, res) => {
     if (role !== 'student' || current.groupId !== (groupId === null ? null : Number(groupId))) {
       await rows('UPDATE "AcademicGroups" SET "leaderId" = NULL WHERE "leaderId" = :userId', { userId }, transaction);
     }
-    const [updated] = await rows(`UPDATE "Users" SET role = :role, "groupId" = :groupId, "updatedAt" = now()
-      WHERE id = :userId RETURNING id, email, role, "groupId"`, { userId, role, groupId }, transaction);
+    const subgroup = req.body?.subgroup === undefined && role === 'student' && Number(groupId) === current.groupId
+      ? current.subgroup : requestedSubgroup;
+    const [updated] = await rows(`UPDATE "Users" SET role = :role, "groupId" = :groupId, subgroup = :subgroup, "updatedAt" = now()
+      WHERE id = :userId RETURNING id, email, role, "groupId", subgroup`, { userId, role, groupId, subgroup }, transaction);
     return updated;
   });
   if (user.role !== 'admin') req.app.locals.revokeLearningAccess(user.id);

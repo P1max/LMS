@@ -12,12 +12,14 @@ const router = express.Router();
 const attendanceValues = ['present', 'absent', 'late', 'excused'];
 const meetingsQuery = `
   SELECT meeting.id, meeting."courseId", meeting."groupId", meeting.title, meeting."startsAt", meeting."durationMinutes",
-    meeting."cancelledAt", meeting."roomId", ${roomLabel('room', 'building')} AS room,
-    course.title AS "courseTitle", academic_group.name AS "groupName",
+    meeting."cancelledAt", meeting.subgroup, meeting."seriesId", meeting."roomId", ${roomLabel('room', 'building')} AS room,
+    course.title AS "courseTitle", academic_group.name AS "groupName", term.name AS "termName",
     academic_group."leaderId", assignment."teacherId", teacher.email AS "teacherEmail"
   FROM "ClassMeetings" meeting JOIN "Courses" course ON course.id = meeting."courseId"
   JOIN "CampusRooms" room ON room.id = meeting."roomId"
   JOIN "CampusBuildings" building ON building.id = room."buildingId"
+  LEFT JOIN "ScheduleSeries" series ON series.id = meeting."seriesId"
+  LEFT JOIN "AcademicTerms" term ON term.id = series."termId"
   LEFT JOIN "AcademicGroups" academic_group ON academic_group.id = meeting."groupId"
   LEFT JOIN "TeachingAssignments" assignment ON assignment."groupId" = meeting."groupId" AND assignment."courseId" = meeting."courseId"
   LEFT JOIN "Users" teacher ON teacher.id = assignment."teacherId"
@@ -26,6 +28,7 @@ const meetingsQuery = `
 router.use(authenticate);
 router.use('/excel', require('./excel/routes'));
 router.use('/audit', require('./audit'));
+router.use('/planning', require('./planning/routes'));
 
 router.get('/schedule', async (req, res) => {
   const schedule = await rows(`
@@ -33,7 +36,7 @@ router.get('/schedule', async (req, res) => {
     LEFT JOIN "ClassRecords" record ON record."meetingId" = visible.id AND record."studentId" = :userId
     WHERE record.id IS NOT NULL OR ${studentSchedulePredicate('visible')}
     ORDER BY visible."startsAt", visible.id
-  `, { userId: req.user.id, groupId: req.user.groupId });
+  `, { userId: req.user.id, groupId: req.user.groupId, subgroup: req.user.subgroup });
   return res.json({ data: schedule });
 });
 
@@ -113,16 +116,19 @@ router.put('/meetings/:meetingId', async (req, res) => {
     requireAdmin(actor);
     const current = await meetingById(req.params.meetingId, transaction);
     const room = await requireRoom(req.body?.roomId, req.body?.room, transaction);
+    const subgroup = req.body?.subgroup === undefined ? current.subgroup : fields.subgroup;
+    if (subgroup !== null && current.groupId === null) fail(400, 'Для подгруппы требуется учебная группа');
     if (current.title === fields.title && current.roomId === room.id &&
-        current.durationMinutes === fields.durationMinutes && current.startsAt.toISOString() === fields.startsAt) {
+        current.subgroup === subgroup && current.durationMinutes === fields.durationMinutes && current.startsAt.toISOString() === fields.startsAt) {
       return { id: current.id };
     }
-    const draft = { ...current, ...fields, roomId: room.id, room: room.label };
+    const draft = { ...current, ...fields, subgroup, roomId: room.id, room: room.label };
     if (!current.cancelledAt) await checkConflict(draft, transaction);
     const [updated] = await rows(`UPDATE "ClassMeetings"
-      SET title = :title, room = :room, "roomId" = :roomId, "startsAt" = :startsAt, "durationMinutes" = :durationMinutes
+      SET title = :title, room = :room, "roomId" = :roomId, "startsAt" = :startsAt, "durationMinutes" = :durationMinutes, subgroup = :subgroup
       WHERE id = :id RETURNING id`, draft, transaction);
-    await notifySchedule(current, 'rescheduled', transaction);
+    const changedScope = current.subgroup === null || subgroup === null ? { ...current, subgroup: null } : current;
+    await notifySchedule(changedScope, 'rescheduled', transaction, subgroup);
     return updated;
   });
   return res.json({ data: meeting });
@@ -153,7 +159,7 @@ const roster = `
   FROM "Users" student
   LEFT JOIN "ClassRecords" record ON record."meetingId" = :id AND record."studentId" = student.id
   LEFT JOIN "Enrollments" enrollment ON enrollment."userId" = student.id AND enrollment."courseId" = :courseId AND :groupId IS NULL
-  WHERE (student.role = 'student' AND (student."groupId" = :groupId OR enrollment.id IS NOT NULL))
+  WHERE (student.role = 'student' AND ((student."groupId" = :groupId AND (:subgroup IS NULL OR student.subgroup = :subgroup)) OR enrollment.id IS NOT NULL))
      OR (:includeHistory AND record.id IS NOT NULL)
 `;
 
