@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
 import { useResource } from '../../useResource.js';
+import RoomConsolidation from './RoomConsolidation.jsx';
 import RoomFinder from './RoomFinder.jsx';
 import { campusInputDate } from './time.js';
 
@@ -182,8 +183,20 @@ export default function Facilities({ account }) {
         </li>)}</ul>}
         {room && <button className="studio-outline" onClick={() => setEditor({ type: 'room', item: room })}>Изменить аудиторию</button>}
       </section>
-      {room && <DayAvailability key={room.id} room={room} zone={data.zone} accountId={account.id}
-        revision={revision} onChange={refresh} today={campusInputDate(new Date(), data.zone).slice(0, 10)} />}
+      {room && <div className="facilities-content">
+        <DayAvailability key={room.id} room={room} zone={data.zone} accountId={account.id}
+          revision={revision} onChange={refresh} today={campusInputDate(new Date(), data.zone).slice(0, 10)} />
+        {room.legacyLabel !== null && <RoomConsolidation key={`merge:${room.id}`} source={room} zone={data.zone}
+          candidates={data.rooms.filter((candidate) => candidate.id !== room.id && candidate.enabled && !candidate.buildingLegacy)}
+          onMerged={({ targetId, meetings }) => {
+            const target = data.rooms.find(({ id }) => id === targetId);
+            setBuildingId(String(target.buildingId));
+            setRoomId(targetId);
+            setSearch('');
+            setResult({ message: `Аудитории объединены. Перенесено пар: ${meetings}` });
+            refresh();
+          }} />}
+      </div>}
     </div>}
   </main>;
 }

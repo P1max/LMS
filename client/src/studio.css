@@ -327,3 +327,8 @@
 .facilities-finder li { align-items: center; flex-wrap: wrap; justify-content: space-between; }
 @media (max-width: 900px) { .facilities-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 450px) { .facilities-filters { grid-template-columns: minmax(0, 1fr); } }
+
+.facilities-content { display: grid; gap: 1rem; min-width: 0; }
+.facilities-content .facilities-finder { margin-bottom: 0; }
+.facilities-merge-form { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin: .75rem 0; }
+.facilities-merge-form label { flex: 1 1 16rem; min-width: 0; }

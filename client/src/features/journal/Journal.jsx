@@ -62,6 +62,9 @@ function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefi
     ? `/facilities/availability?roomId=${roomId}&date=${startsAt.slice(0, 10)}&at=${encodeURIComponent(startsAt)}&minutes=${duration}${editing ? `&exclude=${editing.id}` : ''}`
     : null;
   const slot = useResource(slotPath, 0, accountId);
+  const selectedRoom = facilities.rooms.find(({ id }) => String(id) === roomId);
+  const selectedGroup = groups.groups.find(({ id }) => id === (editing?.groupId ?? Number(groupId)));
+  const shortCapacity = selectedRoom?.capacity && selectedGroup?.studentCount > selectedRoom.capacity;
 
   const [result, setResult] = useState({});
   const [busy, setBusy] = useState(false);
@@ -130,6 +133,9 @@ function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefi
       <button className="studio-primary" disabled={busy || !roomId || (!editing && !selectedCourses.length)}>{editing ? 'Сохранить занятие' : 'Добавить занятие'}</button>
     </form>
     {!chosenRooms.length && <p>Подходящих аудиторий нет. Откройте <Link to="/facilities">справочник аудиторий</Link>.</p>}
+    {shortCapacity && <p className="studio-error" role="status">
+      Вместимость аудитории: {selectedRoom.capacity}. В группе зарегистрировано студентов: {selectedGroup.studentCount}.
+    </p>}
     {slot.data?.slot && <p role="status" className={slot.data.slot.available ? 'studio-success' : 'studio-error'}>
       {slot.data.slot.available ? 'Аудитория свободна в выбранное время' : `Аудитория недоступна · ${slot.data.slot.reason}`}
     </p>}

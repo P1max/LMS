@@ -14,7 +14,11 @@ router.delete('/teacher-invitations/:invitationId', revokeInvitation);
 
 router.get('/groups', async (_req, res) => {
   const [groups, assignments] = await Promise.all([
-    rows('SELECT id, name, "leaderId" FROM "AcademicGroups" ORDER BY name'),
+    rows(`SELECT academic_group.id, academic_group.name, academic_group."leaderId",
+      count(student.id)::int AS "studentCount"
+      FROM "AcademicGroups" academic_group LEFT JOIN "Users" student
+        ON student."groupId" = academic_group.id AND student.role = 'student'
+      GROUP BY academic_group.id ORDER BY academic_group.name`),
     rows(`SELECT "groupId", "courseId", "teacherId" FROM "TeachingAssignments" ORDER BY "courseId"`),
   ]);
   res.json({ data: { groups, assignments } });

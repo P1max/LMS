@@ -7,13 +7,14 @@ const { scheduleZone, parseScheduleInstant } = require('../journal/scheduleTime'
 
 const router = express.Router();
 router.use(authenticate, isAdmin);
+router.use(require('./merge'));
 
 router.get('/', async (_req, res) => {
   const [buildings, rooms] = await Promise.all([
     rows('SELECT * FROM "CampusBuildings" ORDER BY "legacy", name'),
     roomCatalog(),
   ]);
-  res.json({ data: { buildings, rooms, zone: scheduleZone } });
+  res.json({ data: { buildings, rooms: rooms.filter(({ mergedIntoId }) => !mergedIntoId), zone: scheduleZone } });
 });
 
 router.post('/buildings', async (req, res) => {
@@ -69,7 +70,7 @@ async function saveRoom(req, res) {
     `, fields, transaction)).length) fail(409, 'Сначала перенесите или отмените предстоящие пары в этой аудитории');
     const [saved] = roomId ? await rows(`
       UPDATE "CampusRooms" SET "buildingId" = :buildingId, number = :number, capacity = :capacity,
-        equipment = :equipment, enabled = :enabled WHERE id = :roomId RETURNING id
+        equipment = :equipment, enabled = :enabled WHERE id = :roomId AND "mergedIntoId" IS NULL RETURNING id
     `, fields, transaction) : await rows(`
       INSERT INTO "CampusRooms" ("buildingId", number, capacity, equipment, enabled)
       VALUES (:buildingId, :number, :capacity, :equipment, :enabled) RETURNING id
