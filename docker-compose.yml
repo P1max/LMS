@@ -1,4 +1,4 @@
-name: lms-lab8
+name: lms-coursework
 
 services:
   postgres:

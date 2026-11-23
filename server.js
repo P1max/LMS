@@ -3,6 +3,7 @@ const http = require('node:http');
 const cors = require('cors');
 const authRoutes = require('./routes/auth');
 const courseRoutes = require('./routes/courseRoutes');
+const learningRoutes = require('./features/learning/routes');
 const userRoutes = require('./routes/userRoutes');
 const mongoCourseRoutes = require('./mongo/routes/courseRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
@@ -46,6 +47,7 @@ app.get('/', (req, res) => {
 });
 
 app.use('/courses', courseRoutes);
+app.use('/learning', learningRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
