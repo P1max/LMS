@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
+import ScheduleExcel from './ScheduleExcel.jsx';
 import ScheduleExport from '../student/ScheduleExport.jsx';
 import { useResource } from '../../useResource.js';
 
@@ -88,6 +89,7 @@ function MeetingEditor({ meetings, groups, courses, editing, onEdit, onSaved }) 
     if (saved && !editing) { form.reset(); setGroupId(''); }
   }
 
+  const rooms = [...new Set(meetings.map(({ room }) => room))].sort((a, b) => a.localeCompare(b, 'ru'));
   const current = editing && meetings.find(({ id }) => id === editing.id);
   return <section className="meeting-editor" aria-label={editing ? 'Редактирование занятия' : 'Добавление занятия'}>
     <h2>{editing ? 'Редактирование занятия' : 'Добавить занятие'}</h2>
@@ -103,7 +105,8 @@ function MeetingEditor({ meetings, groups, courses, editing, onEdit, onSaved }) 
       </>}
       <label>Тема<input name="title" maxLength={120} defaultValue={editing?.title} required /></label>
       <label>Начало<input name="startsAt" type="datetime-local" defaultValue={localDateTime(editing?.startsAt)} required /></label>
-      <label>Аудитория<input name="room" maxLength={80} defaultValue={editing?.room} required /></label>
+      <label>Аудитория<input name="room" list="journal-rooms" maxLength={80} defaultValue={editing?.room} required /></label>
+      <datalist id="journal-rooms">{rooms.map((room) => <option value={room} key={room} />)}</datalist>
       <label>Длительность, мин<input name="durationMinutes" type="number" min={5} max={480} defaultValue={editing?.durationMinutes ?? 90} required /></label>
       <button className="studio-primary" disabled={busy || (!editing && !selectedCourses.length)}>{editing ? 'Сохранить занятие' : 'Добавить занятие'}</button>
     </form>
@@ -133,6 +136,7 @@ export function Journal({ account }) {
   return <main className="studio-container">
     <h1>Журнал занятий</h1>
     {!admin && <p>{account.role === 'teacher' ? 'Занятия назначенных групп и курсов.' : 'Посещаемость вашей группы. Можно отметить отсутствие «Н».'}</p>}
+    {admin && groups.data && <ScheduleExcel accountId={account.id} groups={groups.data.groups} onSaved={() => setRevision((current) => current + 1)} />}
     {admin && groups.data && courses.data && <MeetingEditor key={editing?.id || 'new'} editing={editing} onEdit={setEditing}
       groups={groups.data} meetings={rows} courses={courses.data} onSaved={() => setRevision((current) => current + 1)} />}
     {error && <p role="alert">{error}</p>}

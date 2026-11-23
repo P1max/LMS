@@ -8,7 +8,7 @@ function errorHandler(err, req, res, _next) {
   }
 
   if (err.type === 'entity.too.large') {
-    const limit = req.path === '/profile/avatar' && !req.is('application/json') ? '4 МБ' : '100 КБ';
+    const limit = { 2097152: '2 МБ', 4194304: '4 МБ' }[err.limit] || '100 КБ';
     return res.status(413).json({ error: `Размер запроса превышает ${limit}` });
   }
   if (err.type === 'encoding.unsupported') {

@@ -20,8 +20,10 @@
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "ejs": "6.0.1",
+    "exceljs": "4.4.0",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.3",
+    "luxon": "3.7.2",
     "mongoose": "^9.9.5",
     "nodemailer": "10.6.1",
     "pg": "^8.23.0",
@@ -30,9 +32,15 @@
     "sequelize": "^6.37.8",
     "sequelize-cli": "^6.6.5",
     "sharp": "0.35.5",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "11.1.1"
+    }
   }
 }

@@ -17,4 +17,13 @@ function notifySchedule(meeting, kind, transaction) {
   `, { meetingId: meeting.id, groupId: meeting.groupId, courseId: meeting.courseId, kind }, transaction);
 }
 
-module.exports = { notifyJournal, notifySchedule };
+function notifyNewMeetings(meetings, transaction) {
+  return rows(`
+    INSERT INTO "Notifications" ("userId", "meetingId", kind)
+    SELECT student.id, meeting.id, 'scheduled'
+    FROM jsonb_to_recordset(CAST(:meetings AS jsonb)) meeting(id int, "groupId" int)
+    JOIN "Users" student ON student."groupId" = meeting."groupId" AND student.role = 'student'
+  `, { meetings: JSON.stringify(meetings) }, transaction);
+}
+
+module.exports = { notifyJournal, notifySchedule, notifyNewMeetings };

@@ -102,3 +102,17 @@ export async function getScheduleCalendar() {
   const response = await api.get('/journal/schedule/calendar.ics', { responseType: 'blob' });
   return response.data;
 }
+
+const scheduleExcelMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+export async function exportScheduleExcel(path, params) {
+  const response = await api.get(`/journal/excel/${path}`, { params, responseType: 'blob' });
+  return response.data;
+}
+
+export async function importScheduleExcel(file, preview) {
+  const response = await api.post(`/journal/excel/${preview ? 'import' : 'preview'}`, file, {
+    headers: { 'Content-Type': scheduleExcelMime, ...(preview ? { 'X-Schedule-Preview': preview } : {}) },
+  });
+  return response.data.data;
+}

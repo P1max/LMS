@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { downloadFile } from '../../downloadFile.js';
 import { getApiError, getScheduleCalendar } from '../../api.js';
 
 export default function ScheduleExport() {
@@ -8,15 +9,7 @@ export default function ScheduleExport() {
     setBusy(true);
     setError('');
     try {
-      const calendar = await getScheduleCalendar();
-      const url = URL.createObjectURL(calendar);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'semester-schedule.ics';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadFile(await getScheduleCalendar(), 'semester-schedule.ics');
     } catch (requestError) {
       setError(getApiError(requestError));
     } finally {

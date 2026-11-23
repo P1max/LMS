@@ -1,6 +1,7 @@
 const express = require('express');
 const { authenticate } = require('../../middleware/auth');
 const { validId, fail, rows, academicWrite } = require('../academic/store');
+const { meetingFields, checkConflict, createMeetings } = require('./meetingStore');
 const { notifyJournal, notifySchedule } = require('../notifications/store');
 
 const { studentSchedulePredicate, dashboardForStudent, calendarForStudent } = require('./studentSchedule');
@@ -8,7 +9,6 @@ const { scheduleCalendar } = require('./calendar');
 
 const router = express.Router();
 const attendanceValues = ['present', 'absent', 'late', 'excused'];
-const cleanText = (value) => typeof value === 'string' ? value.trim() : '';
 const meetingsQuery = `
   SELECT meeting.*, course.title AS "courseTitle", academic_group.name AS "groupName",
     academic_group."leaderId", assignment."teacherId", teacher.email AS "teacherEmail"
@@ -19,6 +19,7 @@ const meetingsQuery = `
 `;
 
 router.use(authenticate);
+router.use('/excel', require('./excel/routes'));
 
 router.get('/schedule', async (req, res) => {
   const schedule = await rows(`
@@ -58,19 +59,6 @@ router.get('/meetings', async (req, res) => {
   return res.json({ data: meetings });
 });
 
-function meetingFields(body = {}) {
-  const { startsAt, durationMinutes } = body ?? {};
-  const title = cleanText(body?.title);
-  const room = cleanText(body?.room);
-  if (!title || title.length > 120 || !room || room.length > 80 ||
-      typeof startsAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(startsAt) ||
-      !Number.isFinite(Date.parse(startsAt)) || new Date(startsAt).toISOString() !== startsAt ||
-      !Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 480) {
-    fail(400, 'Проверьте тему, дату, место и длительность от 5 до 480 минут');
-  }
-  return { title, room, startsAt, durationMinutes };
-}
-
 async function meetingById(meetingId, transaction) {
   if (!validId(meetingId)) fail(400, 'Некорректный номер занятия');
   const [meeting] = await rows(`${meetingsQuery} WHERE meeting.id = :meetingId`, { meetingId }, transaction);
@@ -89,23 +77,6 @@ function requireAdmin(actor) {
   if (actor.role !== 'admin') fail(403, 'Расписание изменяет администратор');
 }
 
-async function checkConflict(meeting, transaction) {
-  const [conflict] = await rows(`
-    SELECT other.title, other."groupId", other.room, assigned."teacherId"
-    FROM "ClassMeetings" other LEFT JOIN "TeachingAssignments" assigned
-      ON assigned."groupId" = other."groupId" AND assigned."courseId" = other."courseId"
-    WHERE other.id <> :id AND other."cancelledAt" IS NULL
-      AND other."startsAt" < CAST(:startsAt AS timestamptz) + make_interval(mins => :durationMinutes)
-      AND CAST(:startsAt AS timestamptz) < other."startsAt" + make_interval(mins => other."durationMinutes")
-      AND (other."groupId" = :groupId OR lower(other.room) = lower(:room) OR assigned."teacherId" = :teacherId)
-    ORDER BY other."startsAt" LIMIT 1
-  `, meeting, transaction);
-  if (!conflict) return;
-  const source = conflict.groupId === meeting.groupId && meeting.groupId !== null ? 'группе' :
-    conflict.room.toLowerCase() === meeting.room.toLowerCase() ? 'аудитории' : 'преподавателю';
-  fail(409, `Пересечение по ${source} с занятием «${conflict.title}»`);
-}
-
 router.post('/meetings', async (req, res) => {
   const { courseId, groupId } = req.body ?? {};
   if (!validId(courseId) || !validId(groupId)) fail(400, 'Выберите курс и группу');
@@ -117,11 +88,8 @@ router.post('/meetings', async (req, res) => {
       WHERE assignment."groupId" = :groupId AND assignment."courseId" = :courseId`, { groupId, courseId }, transaction);
     if (!assignment) fail(409, 'Назначьте преподавателя этой группе на опубликованный курс');
     await checkConflict({ ...fields, id: 0, groupId: Number(groupId), teacherId: assignment.teacherId }, transaction);
-    const [created] = await rows(`INSERT INTO "ClassMeetings" ("courseId", "groupId", title, "startsAt", "durationMinutes", room)
-      VALUES (:courseId, :groupId, :title, :startsAt, :durationMinutes, :room) RETURNING id`,
-    { ...fields, groupId, courseId }, transaction);
-    await notifySchedule({ id: created.id, groupId, courseId }, 'scheduled', transaction);
-    return created;
+    const [created] = await createMeetings([{ ...fields, groupId, courseId }], transaction);
+    return { id: created.id };
   });
   return res.status(201).json({ data: meeting });
 });

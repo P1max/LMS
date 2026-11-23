@@ -22,6 +22,7 @@ const { attachChat } = require('./realtime/chat');
 const { attachLearningUpdates } = require('./realtime/learning');
 
 const { connectRedis, redisReady } = require('./features/accounts/redis');
+const { validateTimeZone } = require('./features/journal/excel/workbook');
 const { checkMailConfig } = require('./features/accounts/mail');
 
 const app = express();
@@ -102,6 +103,7 @@ async function startServer() {
     }
 
     checkMailConfig();
+    validateTimeZone();
     connectRedis();
     await sequelize.authenticate();
 
