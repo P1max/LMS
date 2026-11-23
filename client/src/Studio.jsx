@@ -8,6 +8,7 @@ import { Journal, MeetingJournal, Schedule } from './features/journal/Journal.js
 import { Materials, MaterialsProgram, MaterialsEditor } from './features/materials/Materials.jsx';
 import { Notifications, NotificationsLink, NotificationsProvider } from './features/notifications/Notifications.jsx';
 import Profile, { Avatar, useAvatar } from './features/profile/Profile.jsx';
+import AcceptTeacherInvite from './features/profile/AcceptTeacherInvite.jsx';
 import EmailAccess from './features/profile/EmailAccess.jsx';
 import StudentDashboard from './features/student/StudentDashboard.jsx';
 import Catalog from './features/learning/Catalog.jsx';
@@ -52,9 +53,10 @@ function AccessForm({ onAccess, passwordUpdated }) {
     <main className="studio-container">
       <section className="access-panel">
         <h1>Вход в Семестр</h1>
+        {location.state?.invitedTeacherEmail && <p role="status" className="profile-feedback">Аккаунт преподавателя готов. Войдите с новым паролем.</p>}
         {passwordUpdated && <p role="status" className="profile-feedback">Пароль обновлён. Войдите с новым паролем.</p>}
         <form onSubmit={submit}>
-          <label>Электронная почта<input name="email" autoComplete="email" type="email" maxLength={254} required /></label>
+          <label>Электронная почта<input name="email" defaultValue={location.state?.invitedTeacherEmail || ''} autoComplete="email" type="email" maxLength={254} required /></label>
           <label>Пароль<input name="password" autoComplete="current-password" type="password" maxLength={72} required /></label>
           {error && <p className="studio-error" role="alert">{error}</p>}
           <button className="studio-primary" disabled={busy}>Войти</button>
@@ -181,6 +183,7 @@ export default function Studio() {
           <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
           <Route path="/login" element={<AccessForm onAccess={acceptAccess} passwordUpdated={passwordUpdated} />} />
           <Route path="/register" element={<EmailAccess key="register" onAccess={acceptAccess} />} />
+          <Route path="/accept-invitation" element={<AcceptTeacherInvite />} />
           <Route path="/recovery" element={<EmailAccess key="recovery" recovery onAccess={passwordChanged} />} />
           <Route path="/profile" element={profileLoading ? loadingView : account ? <Profile key={account.id}
             account={account} avatar={avatar} onPasswordChanged={passwordChanged} onUpdate={(changes) => setAccount((current) => current && { ...current, ...changes })} />

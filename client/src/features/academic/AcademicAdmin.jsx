@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { getApiError, saveData } from '../../api.js';
+import TeacherInvitations from './TeacherInvitations.jsx';
 import RosterImport from './RosterImport.jsx';
 import { useResource } from '../../useResource.js';
 
@@ -99,6 +100,7 @@ export default function AcademicAdmin({ account }) {
   return <main className="studio-container">
     <h1>Группы и доступ</h1>
     <p>Управляйте составом групп, старостами и назначениями по курсам.</p>
+    <TeacherInvitations accountId={account.id} />
     <form className="academic-row academic-panel" onSubmit={async (event) => {
       event.preventDefault();
       const form = event.currentTarget;

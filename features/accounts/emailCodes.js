@@ -1,9 +1,10 @@
 const { createHmac, randomInt } = require('node:crypto');
-const nodemailer = require('nodemailer');
 const { Validator } = require('sequelize');
 const { User } = require('../../models');
 const { fail } = require('../academic/store');
 const { limit, redisCommand } = require('./redis');
+
+const { requireMail, sendMail } = require('./mail');
 
 const codeSeconds = 600;
 const resendSeconds = 60;
@@ -12,25 +13,6 @@ const purposes = {
   recovery: { subject: 'Код восстановления доступа к Семестру' },
 };
 const domains = new Set((process.env.REGISTRATION_DOMAINS || '').toLowerCase().split(',').map((domain) => domain.trim()).filter(Boolean));
-const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_TLS_MODE } = process.env;
-const transport = SMTP_HOST && SMTP_FROM ? nodemailer.createTransport({
-  host: SMTP_HOST, port: Number(SMTP_PORT || 587),
-  secure: SMTP_TLS_MODE === 'tls',
-  requireTLS: SMTP_TLS_MODE === 'starttls',
-  ignoreTLS: SMTP_TLS_MODE === 'plain',
-  auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASSWORD } : undefined,
-  connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 8000,
-}) : null;
-
-function checkMailConfig() {
-  if (process.env.NODE_ENV === 'production' && (!transport || !['plain', 'tls', 'starttls'].includes(SMTP_TLS_MODE))) {
-    throw new Error('Set SMTP_HOST, SMTP_FROM and SMTP_TLS_MODE');
-  }
-  if (process.env.REQUIRE_SMTP_TLS === 'true' && SMTP_TLS_MODE === 'plain') {
-    throw new Error('Production SMTP requires tls or starttls');
-  }
-}
-
 function normalizedEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
@@ -81,7 +63,7 @@ return 0
 `;
 
 async function sendEmailCode(purpose, email, ip) {
-  if (!transport) fail(503, 'Отправка писем временно недоступна');
+  requireMail();
   await limit(`lms:${purpose}:ip:${digest('ip', ip)}`, 20, 900);
   const reserved = await redisCommand((redis) => redis.set(
     `lms:${purpose}:resend:${digest(purpose + '-email', email)}`, '1', { NX: true, EX: resendSeconds },
@@ -96,10 +78,8 @@ async function sendEmailCode(purpose, email, ip) {
   const key = challengeKey(purpose, email);
   await redisCommand((redis) => redis.eval(storeCode, { keys: [key], arguments: [hash, String(codeSeconds)] }));
   try {
-    await transport.sendMail({
-      from: SMTP_FROM, to: { address: email, name: '' }, subject: purposes[purpose].subject,
-      text: `Код подтверждения: ${code}\nКод действует 10 минут. Если вы не запрашивали код, проигнорируйте письмо.`,
-    });
+    await sendMail(email, purposes[purpose].subject,
+      `Код подтверждения: ${code}\nКод действует 10 минут. Если вы не запрашивали код, проигнорируйте письмо.`);
   } catch (error) {
     console.error('Ошибка отправки кода:', error.code || error.name);
     await redisCommand((redis) => redis.eval(revokeCode, { keys: [key], arguments: [hash] }));
@@ -121,4 +101,4 @@ async function limitLogin(email, ip) {
   await limit(`lms:login:account:${digest('login', ip + '\0' + email)}`, 15, 900);
 }
 
-module.exports = { checkMailConfig, normalizedEmail, validatedEmail, registrationEmail, sendEmailCode, confirmEmailCode, limitLogin, codeSeconds, resendSeconds };
+module.exports = { normalizedEmail, validatedEmail, registrationEmail, sendEmailCode, confirmEmailCode, limitLogin, codeSeconds, resendSeconds };

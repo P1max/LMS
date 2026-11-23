@@ -255,3 +255,15 @@
   .student-glance span, .student-glance small { font-size: .78rem; color: #466275; }
   .student-glance strong { font-size: 1.15rem; }
 }
+
+.teacher-invites { margin-bottom: 1rem; }
+.teacher-invites summary { cursor: pointer; font-weight: 700; }
+.teacher-invites > p { margin: .65rem 0 0; }
+.teacher-invite-list { list-style: none; padding: 0; margin: .75rem 0; }
+.teacher-invite-list li { display: flex; justify-content: space-between; align-items: start; gap: .6rem; flex-wrap: wrap; overflow-wrap: anywhere; border-top: 1px solid var(--line); padding: .55rem 0; }
+.teacher-invite-list li > div:first-child { min-width: 0; }
+.teacher-invite-list p { margin: .1rem 0; color: #466275; font-size: .9rem; }
+.teacher-invite-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.teacher-invite-state { padding: .15rem .45rem; border-radius: .35rem; background: #edf2f7; color: #466275; font-size: .85rem; font-weight: 700; }
+.teacher-invite-accepted { background: #e6f4eb; color: #155838; }
+.teacher-invite-pending { background: #e1f0f8; color: #15415a; }

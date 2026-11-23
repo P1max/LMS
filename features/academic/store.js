@@ -24,4 +24,12 @@ async function academicWrite(userId, callback) {
   });
 }
 
-module.exports = { validId, fail, rows, academicWrite };
+function asAdmin(user, work) {
+  return academicWrite(user.id, (transaction, actor) => {
+    if (actor.role !== 'admin') fail(403, 'Доступно администратору');
+    if (actor.sessionVersion !== user.sessionVersion) fail(401, 'Войдите в систему снова');
+    return work(transaction);
+  });
+}
+
+module.exports = { validId, fail, rows, academicWrite, asAdmin };

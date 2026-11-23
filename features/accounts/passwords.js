@@ -56,4 +56,4 @@ async function changePassword(req, res) {
   res.json({ data: null });
 }
 
-module.exports = { requestRecoveryCode, resetPassword, changePassword };
+module.exports = { newPassword, requestRecoveryCode, resetPassword, changePassword };

@@ -22,7 +22,7 @@ const { attachChat } = require('./realtime/chat');
 const { attachLearningUpdates } = require('./realtime/learning');
 
 const { connectRedis, redisReady } = require('./features/accounts/redis');
-const { checkMailConfig } = require('./features/accounts/emailCodes');
+const { checkMailConfig } = require('./features/accounts/mail');
 
 const app = express();
 const server = http.createServer(app);

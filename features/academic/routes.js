@@ -1,18 +1,16 @@
 const express = require('express');
 const { authenticate, isAdmin } = require('../../middleware/auth');
-const { validId, fail, rows, academicWrite } = require('./store');
+const { validId, fail, rows, asAdmin } = require('./store');
 
 const { rosterEmails, reviewRoster, addRoster } = require('./roster');
 
+const { listInvitations, sendInvitation, revokeInvitation } = require('../accounts/teacherInvitations');
+
 const router = express.Router();
 router.use(authenticate, isAdmin);
-
-function asAdmin(userId, work) {
-  return academicWrite(userId, (transaction, actor) => {
-    if (actor.role !== 'admin') fail(403, 'Доступно администратору');
-    return work(transaction);
-  });
-}
+router.get('/teacher-invitations', listInvitations);
+router.post('/teacher-invitations', sendInvitation);
+router.delete('/teacher-invitations/:invitationId', revokeInvitation);
 
 router.get('/groups', async (_req, res) => {
   const [groups, assignments] = await Promise.all([
@@ -36,7 +34,7 @@ async function ensureUniqueName(name, id, transaction) {
 
 router.post('/groups', async (req, res) => {
   const name = groupName(req.body?.name);
-  const group = await asAdmin(req.user.id, async (transaction) => {
+  const group = await asAdmin(req.user, async (transaction) => {
     await ensureUniqueName(name, 0, transaction);
     const [created] = await rows('INSERT INTO "AcademicGroups" (name) VALUES (:name) RETURNING *', { name }, transaction);
     return created;
@@ -54,7 +52,7 @@ router.post('/groups/:groupId/roster', async (req, res) => {
   const { groupId } = req.params;
   if (!validId(groupId)) fail(400, 'Выберите учебную группу');
   const emails = rosterEmails(req.body?.emails);
-  res.json({ data: await asAdmin(req.user.id, (transaction) => addRoster(groupId, emails, transaction)) });
+  res.json({ data: await asAdmin(req.user, (transaction) => addRoster(groupId, emails, transaction)) });
 });
 
 router.put('/groups/:groupId', async (req, res) => {
@@ -62,7 +60,7 @@ router.put('/groups/:groupId', async (req, res) => {
   const { leaderId } = req.body ?? {};
   const name = groupName(req.body?.name);
   if (!validId(groupId) || (leaderId !== null && !validId(leaderId))) fail(400, 'Проверьте группу и старосту');
-  const group = await asAdmin(req.user.id, async (transaction) => {
+  const group = await asAdmin(req.user, async (transaction) => {
     await ensureUniqueName(name, groupId, transaction);
     if (leaderId !== null) {
       const [leader] = await rows(`SELECT id FROM "Users" WHERE id = :leaderId AND "groupId" = :groupId AND role = 'student'`,
@@ -82,7 +80,7 @@ router.put('/users/:userId', async (req, res) => {
   const { role, groupId } = req.body ?? {};
   if (!validId(userId) || !['student', 'teacher', 'admin'].includes(role) ||
       (groupId !== null && (role !== 'student' || !validId(groupId)))) fail(400, 'Проверьте роль и группу');
-  const user = await asAdmin(req.user.id, async (transaction) => {
+  const user = await asAdmin(req.user, async (transaction) => {
     if (Number(userId) === req.user.id && role !== 'admin') fail(409, 'Нельзя снять роль со своего аккаунта');
     const [current] = await rows('SELECT id, role, "groupId" FROM "Users" WHERE id = :userId', { userId }, transaction);
     if (!current) fail(404, 'Пользователь не найден');
@@ -112,7 +110,7 @@ router.put('/groups/:groupId/assignments/:courseId', async (req, res) => {
     fail(400, 'Проверьте группу, курс и преподавателя');
   }
   const fields = { groupId, courseId, teacherId };
-  await asAdmin(req.user.id, async (transaction) => {
+  await asAdmin(req.user, async (transaction) => {
     const [target] = await rows(`SELECT course.id FROM "Courses" course CROSS JOIN "AcademicGroups" academic_group
       WHERE course.id = :courseId AND academic_group.id = :groupId`, fields, transaction);
     if (!target) fail(404, 'Курс или группа не найдены');
