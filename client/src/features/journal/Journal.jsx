@@ -4,134 +4,210 @@ import { getApiError, saveData } from '../../api.js';
 import { useResource } from '../../useResource.js';
 
 const attendanceLabels = {
-  present: 'Присутствовал', absent: 'Отсутствовал', late: 'Опоздал', excused: 'Уважительная причина',
+  present: 'Присутствовал', absent: 'Н · отсутствовал', late: 'Опоздал', excused: 'Уважительная причина',
 };
+const roleLabels = { admin: 'Администратор', teacher: 'Преподаватель', leader: 'Староста' };
 const dateLabel = new Intl.DateTimeFormat('ru', { dateStyle: 'long', timeStyle: 'short' });
+const showDate = (value) => dateLabel.format(new Date(value));
 
 export function Schedule({ account }) {
   const { data, loading, error } = useResource('/journal/schedule', 0, account.id);
-  return (
-    <main className="studio-container">
-      <h1>Моё расписание</h1>
-      <p>Занятия, посещаемость и оценки по курсам, на которые вы записаны.</p>
-      {loading && <p role="status">Загружаем расписание…</p>}
-      {error && <p role="alert">{error}</p>}
-      {data?.length === 0 && <p>Пока нет занятий. <Link to="/">Открыть каталог</Link></p>}
-      {!!data?.length && <MeetingList meetings={data} />}
-    </main>
-  );
+  return <main className="studio-container">
+    <h1>Моё расписание</h1>
+    <p>{account.groupName ? `Группа ${account.groupName}. Посещаемость и оценки отображаются рядом с занятиями.` : 'Расписание учебных занятий и ваши отметки.'}</p>
+    {loading && <p role="status">Загружаем расписание…</p>}
+    {error && <p role="alert">{error}</p>}
+    {data?.length === 0 && <p>Пока нет занятий.{!account.groupName && ' Учебную группу назначает администратор.'}</p>}
+    {!!data?.length && <MeetingList meetings={data} />}
+  </main>;
 }
 
-function MeetingList({ meetings, manage = false }) {
+function MeetingList({ meetings, journal = false, editable = false, onEdit }) {
   return <ul className="meeting-list">{meetings.map((meeting) => (
     <li key={meeting.id}>
-      <time dateTime={meeting.startsAt}>{dateLabel.format(new Date(meeting.startsAt))}</time>
-      <div><h3>{meeting.title}</h3><p>{meeting.courseTitle}</p><p>{meeting.room} / {meeting.durationMinutes} мин.</p></div>
-      {manage ? <Link className="studio-outline" to={`/journal/${meeting.id}`}>Открыть журнал</Link> : (
-        <dl><div><dt>Посещаемость</dt><dd>{attendanceLabels[meeting.attendance] || 'Не отмечена'}</dd></div>
-          <div><dt>Оценка</dt><dd>{meeting.grade ?? 'Не выставлена'}</dd></div></dl>
-      )}
+      <div><time dateTime={meeting.startsAt}>{showDate(meeting.startsAt)}</time>
+        {meeting.cancelledAt && <p className="meeting-cancelled">Отменено</p>}</div>
+      <div><h3>{meeting.title}</h3><p>{meeting.courseTitle}{meeting.groupName && ` / ${meeting.groupName}`}</p>
+        <p>{meeting.room} / {meeting.durationMinutes} мин.</p></div>
+      {journal ? <div className="meeting-actions">
+        <Link className="studio-outline" to={`/journal/${meeting.id}`}>Открыть журнал</Link>
+        {editable && <button className="studio-outline" onClick={() => onEdit(meeting)}>Редактировать</button>}
+      </div> : <dl><div><dt>Посещаемость</dt><dd>{attendanceLabels[meeting.attendance] || 'Не отмечена'}</dd></div>
+        <div><dt>Оценка</dt><dd>{meeting.grade ?? 'Не выставлена'}</dd></div></dl>}
     </li>
   ))}</ul>;
 }
 
-export function Journal({ account }) {
-  const [revision, setRevision] = useState(0);
+function localDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function MeetingEditor({ meetings, groups, courses, editing, onEdit, onSaved }) {
+  const [groupId, setGroupId] = useState('');
   const [result, setResult] = useState({});
   const [busy, setBusy] = useState(false);
-  const courses = useResource('/learning/courses');
-  const meetings = useResource('/journal/meetings', revision, account.id);
+  const selectedCourses = courses.filter((course) => groups.assignments.some((assignment) =>
+    assignment.groupId === Number(groupId) && assignment.courseId === course.id));
 
-  async function createMeeting(event) {
+  async function save(path, body, method, message) {
+    setBusy(true);
+    setResult({});
+    try {
+      await saveData(path, body, method);
+      setResult({ message });
+      onSaved();
+      return true;
+    } catch (error) {
+      setResult({ error: getApiError(error) });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = Object.fromEntries(new FormData(form));
     const startsAt = new Date(fields.startsAt);
     if (Number.isNaN(startsAt.getTime())) { setResult({ error: 'Проверьте дату занятия' }); return; }
-    setBusy(true);
-    setResult({});
-    try {
-      await saveData('/journal/meetings', { ...fields, startsAt: startsAt.toISOString(), durationMinutes: Number(fields.durationMinutes) });
-      form.reset();
-      setResult({ message: 'Занятие добавлено в расписание' });
-      setRevision((number) => number + 1);
-    } catch (error) {
-      setResult({ error: getApiError(error) });
-    } finally {
-      setBusy(false);
-    }
+    const data = { ...fields, startsAt: startsAt.toISOString(), durationMinutes: Number(fields.durationMinutes) };
+    const saved = await save(editing ? `/journal/meetings/${editing.id}` : '/journal/meetings', data,
+      editing ? 'put' : 'post', editing ? 'Расписание обновлено' : 'Занятие добавлено');
+    if (saved && !editing) { form.reset(); setGroupId(''); }
   }
 
-  return (
-    <main className="studio-container">
-      <h1>Журнал занятий</h1>
-      <details className="meeting-editor" open>
-        <summary>Добавить занятие в расписание</summary>
-        <form onSubmit={createMeeting}>
-          <label>Курс<select name="courseId" required defaultValue=""><option value="" disabled>Выберите курс</option>{courses.data?.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}</select></label>
-          <label>Тема<input name="title" maxLength={120} required /></label>
-          <label>Начало<input name="startsAt" type="datetime-local" required /></label>
-          <label>Место или аудитория<input name="room" maxLength={80} required /></label>
-          <label>Длительность, мин<input name="durationMinutes" type="number" min={5} max={480} defaultValue={90} required /></label>
-          <button className="studio-primary" disabled={busy || !courses.data?.length}>Добавить занятие</button>
-        </form>
-        {(result.error || courses.error) && <p className="studio-error" role="alert">{result.error || courses.error}</p>}
-        {result.message && <p role="status">{result.message}</p>}
-      </details>
-      <h2>Занятия в расписании</h2>
-      {meetings.error && <p role="alert">{meetings.error}</p>}
-      {meetings.data?.length === 0 && <p>Добавьте первое занятие, чтобы открыть его журнал.</p>}
-      {meetings.data && <MeetingList meetings={meetings.data} manage />}
-    </main>
-  );
+  const current = editing && meetings.find(({ id }) => id === editing.id);
+  return <section className="meeting-editor" aria-label={editing ? 'Редактирование занятия' : 'Добавление занятия'}>
+    <h2>{editing ? 'Редактирование занятия' : 'Добавить занятие'}</h2>
+    {editing && <p>{editing.courseTitle}{editing.groupName && ` / ${editing.groupName}`}</p>}
+    {!editing && !groups.assignments.length && <p>Сначала назначьте преподавателя группе на странице <Link to="/academic">«Группы и доступ»</Link>.</p>}
+    <form onSubmit={submit}>
+      {!editing && <>
+        <label>Группа<select value={groupId} name="groupId" onChange={(event) => setGroupId(event.target.value)} required>
+          <option value="" disabled>Выберите группу</option>{groups.groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+        </select></label>
+        <label>Курс<select key={groupId} name="courseId" required defaultValue=""><option value="" disabled>Выберите курс</option>
+          {selectedCourses.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}</select></label>
+      </>}
+      <label>Тема<input name="title" maxLength={120} defaultValue={editing?.title} required /></label>
+      <label>Начало<input name="startsAt" type="datetime-local" defaultValue={localDateTime(editing?.startsAt)} required /></label>
+      <label>Аудитория<input name="room" maxLength={80} defaultValue={editing?.room} required /></label>
+      <label>Длительность, мин<input name="durationMinutes" type="number" min={5} max={480} defaultValue={editing?.durationMinutes ?? 90} required /></label>
+      <button className="studio-primary" disabled={busy || (!editing && !selectedCourses.length)}>{editing ? 'Сохранить занятие' : 'Добавить занятие'}</button>
+    </form>
+    {editing && <div className="meeting-actions">
+      <button className="studio-outline" onClick={() => onEdit(null)}>Закрыть редактирование</button>
+      <button className="studio-outline" disabled={busy} onClick={() => save(`/journal/meetings/${editing.id}/cancellation`,
+        { cancelled: !current?.cancelledAt }, 'put', current?.cancelledAt ? 'Занятие восстановлено' : 'Занятие отменено')}>
+        {current?.cancelledAt ? 'Восстановить занятие' : 'Отменить занятие'}</button>
+    </div>}
+    {result.error && <p className="studio-error" role="alert">{result.error}</p>}
+    {result.message && <p role="status">{result.message}</p>}
+  </section>;
 }
 
-function RecordForm({ path, record }) {
+export function Journal({ account }) {
+  const [revision, setRevision] = useState(0);
+  const [editing, setEditing] = useState(null);
+  const [filter, setFilter] = useState('all');
+  const admin = account.role === 'admin';
+  const courses = useResource(admin ? '/learning/courses' : null);
+  const groups = useResource(admin ? '/academic/groups' : null, 0, account.id);
+  const meetings = useResource('/journal/meetings', revision, account.id);
+  const rows = meetings.data || [];
+  const visible = filter === 'all' ? rows : rows.filter(({ groupId }) => String(groupId) === filter);
+  const filters = new Map(rows.map(({ groupId, groupName }) => [String(groupId), groupName || 'Без группы']));
+  const error = groups.error || courses.error || meetings.error;
+  return <main className="studio-container">
+    <h1>Журнал занятий</h1>
+    {!admin && <p>{account.role === 'teacher' ? 'Занятия назначенных групп и курсов.' : 'Посещаемость вашей группы. Можно отметить отсутствие «Н».'}</p>}
+    {admin && groups.data && courses.data && <MeetingEditor key={editing?.id || 'new'} editing={editing} onEdit={setEditing}
+      groups={groups.data} meetings={rows} courses={courses.data} onSaved={() => setRevision((current) => current + 1)} />}
+    {error && <p role="alert">{error}</p>}
+    {meetings.loading && !meetings.data && <p role="status">Загружаем занятия…</p>}
+    <div className="catalog-tools"><h2>Занятия в расписании</h2>
+      {filters.size > 1 && <label>Группа <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+        <option value="all">Все группы</option>{[...filters].map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+      </select></label>}
+    </div>
+    {meetings.data && !visible.length && <p>В этой группе пока нет занятий.</p>}
+    {!!visible.length && <MeetingList meetings={visible} journal editable={admin} onEdit={setEditing} />}
+  </main>;
+}
+
+function RecordForm({ path, record, permission, cancelled, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState({});
+  const [currentAttendance, setCurrentAttendance] = useState(record.attendance);
+  const leader = permission === 'leader';
   async function submit(event) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    const grade = fields.get('grade');
+    const data = leader ? { attendance: 'absent' } : { attendance: fields.get('attendance') || null, grade: grade ? Number(grade) : null };
     setBusy(true);
     setResult({});
     try {
-      const grade = fields.get('grade');
-      await saveData(`${path}/${record.enrollmentId}`, { attendance: fields.get('attendance') || null, grade: grade ? Number(grade) : null }, 'put');
+      const saved = await saveData(`${path}/${record.studentId}`, data, 'put');
+      setCurrentAttendance(saved.attendance);
       setResult({ message: 'Отметка сохранена' });
+      onSaved();
     } catch (error) {
       setResult({ error: getApiError(error) });
     } finally {
       setBusy(false);
     }
   }
-  return (
-    <form className="record-form" onSubmit={submit} onChange={() => setResult({})}>
-      <strong>{record.email}</strong>
-      <label>Посещаемость<select name="attendance" defaultValue={record.attendance || ''}>
+  return <form className="record-form" onSubmit={submit} onChange={() => setResult({})}>
+    <strong>{record.email}</strong>
+    {leader ? <span>{attendanceLabels[currentAttendance] || 'Не отмечена'}</span> : <>
+      <label>Посещаемость<select name="attendance" defaultValue={record.attendance || ''} disabled={cancelled}>
         <option value="">Не отмечена</option>{Object.entries(attendanceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <label>Оценка<input name="grade" type="number" min={1} max={10} step={1} placeholder="1–10" defaultValue={record.grade ?? ''} /></label>
-      <button className="studio-primary" disabled={busy}>Сохранить</button>
-      {result.error && <p className="studio-error" role="alert">{result.error}</p>}
-      {result.message && <p role="status">{result.message}</p>}
-    </form>
-  );
+      <label>Оценка<input name="grade" type="number" min={1} max={10} step={1} placeholder="1–10" defaultValue={record.grade ?? ''} disabled={cancelled} /></label>
+    </>}
+    <button className="studio-primary" disabled={busy || cancelled || (leader && !!currentAttendance)}>{leader ? 'Поставить Н' : 'Сохранить'}</button>
+    {result.error && <p className="studio-error" role="alert">{result.error}</p>}
+    {result.message && <p role="status">{result.message}</p>}
+  </form>;
+}
+
+function JournalHistory({ path, revision, accountId }) {
+  const { data, loading, error } = useResource(path, revision, accountId);
+  return <section className="academic-panel">
+    <h2>Последние изменения</h2>
+    {loading && !data && <p role="status">Загружаем историю…</p>}
+    {error && <p role="alert">{error}</p>}
+    {data?.length === 0 && <p>Изменений пока нет.</p>}
+    {!!data?.length && <ul className="journal-history">{data.map((change) => (
+      <li key={change.id}><time dateTime={change.createdAt}>{showDate(change.createdAt)}</time>
+        <div><strong>{change.actorEmail} ({roleLabels[change.actorRole]})</strong><br />{change.studentEmail}</div>
+        <div>Посещаемость: {attendanceLabels[change.previousAttendance] || '—'} → {attendanceLabels[change.attendance] || '—'}<br />
+          Оценка: {change.previousGrade ?? '—'} → {change.grade ?? '—'}</div></li>
+    ))}</ul>}
+  </section>;
 }
 
 export function MeetingJournal({ account }) {
   const { meetingId } = useParams();
-  const path = `/journal/meetings/${meetingId}/records`;
-  const meetings = useResource('/journal/meetings', 0, account.id);
-  const records = useResource(path, 0, account.id);
-  const meeting = meetings.data?.find(({ id }) => String(id) === meetingId);
-  return (
-    <main className="studio-container">
-      <Link to="/journal">Все занятия</Link>
-      <header className="workspace-heading"><h1>{meeting?.title || 'Журнал занятия'}</h1>{meeting && <p>{dateLabel.format(new Date(meeting.startsAt))} / {meeting.room}</p>}</header>
-      {records.loading && <p role="status">Загружаем список студентов…</p>}
-      {records.error && <p role="alert">{records.error}</p>}
-      {records.data?.length === 0 && <p>На курс пока никто не записался.</p>}
-      {records.data?.map((record) => <RecordForm key={record.enrollmentId} path={path} record={record} />)}
-    </main>
-  );
+  const [revision, setRevision] = useState(0);
+  const base = `/journal/meetings/${meetingId}`;
+  const response = useResource(`${base}/records`, 0, account.id);
+  const { meeting, permission, records } = response.data ?? {};
+  return <main className="studio-container">
+    <Link to="/journal">Все занятия</Link>
+    <header className="workspace-heading"><h1>{meeting?.title || 'Журнал занятия'}</h1>
+      {meeting && <p>{showDate(meeting.startsAt)} / {meeting.room}{meeting.groupName && ` / ${meeting.groupName}`}</p>}
+      {meeting?.cancelledAt && <p className="meeting-cancelled">Занятие отменено</p>}
+    </header>
+    {response.loading && <p role="status">Загружаем список студентов…</p>}
+    {response.error && <p role="alert">{response.error}</p>}
+    {records?.length === 0 && <p>В журнале пока нет студентов.</p>}
+    {records?.map((record) => <RecordForm key={`${meeting.id}:${record.studentId}:${permission}`} path={`${base}/records`} record={record}
+      permission={permission} cancelled={Boolean(meeting.cancelledAt)} onSaved={() => setRevision((current) => current + 1)} />)}
+    {meeting && permission !== 'leader' && <JournalHistory accountId={account.id} path={`${base}/changes`} revision={revision} />}
+  </main>;
 }

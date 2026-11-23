@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { getApiError, login, register } from './api.js';
+import { getApiError, getData, login, register } from './api.js';
+import AcademicAdmin from './features/academic/AcademicAdmin.jsx';
 import CourseManagement from './features/management/CourseManagement.jsx';
 import CourseChat from './CourseChat.jsx';
 import { Journal, MeetingJournal, Schedule } from './features/journal/Journal.jsx';
@@ -68,20 +69,54 @@ function CourseRoute({ account }) {
 export default function Studio() {
   const [account, setAccount] = useState(readAccount);
   const navigate = useNavigate();
+  const [verifiedAccountId, setVerifiedAccountId] = useState(null);
+
+  const accountId = account?.id;
+  const profileLoading = !!accountId && accountId !== verifiedAccountId;
+  const canOpenJournal = account?.role === 'admin' || account?.role === 'teacher' || account?.isGroupLeader;
+
+  useEffect(() => {
+    if (!accountId) return;
+    let controller;
+    async function syncProfile() {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      try {
+        const profile = await getData('/profile', request.signal);
+        if (request.signal.aborted) return;
+        setAccount(profile);
+        localStorage.setItem('lms-user', JSON.stringify(profile));
+      } catch (error) {
+        if (request.signal.aborted || error.response?.status !== 401) return;
+        localStorage.removeItem('token');
+        localStorage.removeItem('lms-user');
+        setAccount(null);
+      } finally {
+        if (!request.signal.aborted) setVerifiedAccountId(accountId);
+      }
+    }
+    syncProfile();
+    window.addEventListener('focus', syncProfile);
+    return () => { controller?.abort(); window.removeEventListener('focus', syncProfile); };
+  }, [accountId]);
 
   function acceptAccess({ token, user }) {
     localStorage.setItem('token', token);
     localStorage.setItem('lms-user', JSON.stringify(user));
+    setVerifiedAccountId(null);
     setAccount(user);
   }
 
   function logout() {
     localStorage.removeItem('token');
     localStorage.removeItem('lms-user');
+    setVerifiedAccountId(null);
     setAccount(null);
     navigate('/');
   }
 
+  const loadingView = <main className="studio-container"><p role="status">Проверяем доступ…</p></main>;
   return (
     <div className="studio">
       <header className="studio-top">
@@ -89,7 +124,8 @@ export default function Studio() {
         <nav aria-label="Главное меню">
           <NavLink end to="/">Каталог</NavLink>
           {account?.role === 'student' && <NavLink to="/schedule">Моё расписание</NavLink>}
-          {account?.role === 'admin' && <NavLink to="/journal">Журнал</NavLink>}
+          {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
+          {account?.role === 'admin' && <NavLink to="/academic">Группы и доступ</NavLink>}
           <NavLink to="/discussions">Обсуждения</NavLink>
           {account?.role === 'admin' && <NavLink to="/manage">Курсы и настройки</NavLink>}
         </nav>
@@ -104,10 +140,11 @@ export default function Studio() {
         <Route path="/login" element={<AccessForm key="login" kind="login" onAccess={acceptAccess} />} />
         <Route path="/register" element={<AccessForm key="register" kind="register" onAccess={acceptAccess} />} />
         <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
-        <Route path="/journal" element={account?.role === 'admin' ? <Journal account={account} /> : <Navigate to="/" replace />} />
-        <Route path="/journal/:meetingId" element={account?.role === 'admin' ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
+        <Route path="/journal" element={profileLoading ? loadingView : canOpenJournal ? <Journal account={account} /> : <Navigate to="/" replace />} />
+        <Route path="/journal/:meetingId" element={profileLoading ? loadingView : canOpenJournal ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
         <Route path="/discussions" element={<main className="studio-container"><h1>Обсуждения</h1><CourseChat /></main>} />
-        <Route path="/manage" element={account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
+        <Route path="/academic" element={profileLoading ? loadingView : account?.role === 'admin' ? <AcademicAdmin account={account} /> : <Navigate to="/" replace />} />
+        <Route path="/manage" element={profileLoading ? loadingView : account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
         <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/">Перейти в каталог</Link></main>} />
       </Routes>
     </div>
