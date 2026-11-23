@@ -2,6 +2,8 @@ const express = require('express');
 const { authenticate, isAdmin } = require('../../middleware/auth');
 const { validId, fail, rows, academicWrite } = require('./store');
 
+const { rosterEmails, reviewRoster, addRoster } = require('./roster');
+
 const router = express.Router();
 router.use(authenticate, isAdmin);
 
@@ -40,6 +42,19 @@ router.post('/groups', async (req, res) => {
     return created;
   });
   res.status(201).json({ data: group });
+});
+
+router.post('/groups/:groupId/roster/preview', async (req, res) => {
+  const { groupId } = req.params;
+  if (!validId(groupId)) fail(400, 'Выберите учебную группу');
+  res.json({ data: await reviewRoster(groupId, rosterEmails(req.body?.emails)) });
+});
+
+router.post('/groups/:groupId/roster', async (req, res) => {
+  const { groupId } = req.params;
+  if (!validId(groupId)) fail(400, 'Выберите учебную группу');
+  const emails = rosterEmails(req.body?.emails);
+  res.json({ data: await asAdmin(req.user.id, (transaction) => addRoster(groupId, emails, transaction)) });
 });
 
 router.put('/groups/:groupId', async (req, res) => {

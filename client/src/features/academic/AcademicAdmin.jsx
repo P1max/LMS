@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { getApiError, saveData } from '../../api.js';
+import RosterImport from './RosterImport.jsx';
 import { useResource } from '../../useResource.js';
 
 const roleLabels = { student: 'Студент', teacher: 'Преподаватель', admin: 'Администратор' };
@@ -111,6 +112,7 @@ export default function AcademicAdmin({ account }) {
     {result.message && <p role="status">{result.message}</p>}
     {isLoading && !groups.data && <p role="status">Загружаем группы и пользователей…</p>}
     {groups.data && users.data && courses.data && <>
+      <RosterImport groups={groups.data.groups} onSaved={() => setRevision((current) => current + 1)} />
       <div className="academic-groups">{groups.data.groups.map((group) => (
         <GroupEditor key={`${group.id}:${group.name}:${group.leaderId}:${groups.data.assignments.filter((item) => item.groupId === group.id).map((item) => `${item.courseId}-${item.teacherId}`).join(',')}`} group={group} users={users.data} courses={courses.data} assignments={groups.data.assignments} disabled={disabled} save={save} />
       ))}</div>

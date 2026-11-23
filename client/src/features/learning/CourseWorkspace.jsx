@@ -77,11 +77,11 @@ export default function CourseWorkspace({ courseId, lessonId, account }) {
     }
   }
 
-  if (!course) return <main className="studio-container"><Link to="/">Каталог</Link><p role={courseRequest.error ? 'alert' : 'status'}>{courseRequest.error || 'Загружаем программу…'}</p></main>;
+  if (!course) return <main className="studio-container"><Link to="/catalog">Каталог</Link><p role={courseRequest.error ? 'alert' : 'status'}>{courseRequest.error || 'Загружаем программу…'}</p></main>;
 
   return (
     <main className="studio-container workspace">
-      <Link className="back-to-catalog" to="/">Каталог курсов</Link>
+      <Link className="back-to-catalog" to="/catalog">Каталог курсов</Link>
       <header className="workspace-heading">
         <h1>{course.title}</h1>
         <p>{course.teacher} / {course.durationHours} ч.</p>

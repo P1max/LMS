@@ -97,3 +97,8 @@ export async function uploadAvatar(photo) {
   const response = await api.put('/profile/avatar', photo, { headers: { 'Content-Type': photo.type } });
   return response.data.data;
 }
+
+export async function getScheduleCalendar() {
+  const response = await api.get('/journal/schedule/calendar.ics', { responseType: 'blob' });
+  return response.data;
+}

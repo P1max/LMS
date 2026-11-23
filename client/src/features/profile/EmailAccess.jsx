@@ -60,7 +60,7 @@ export default function EmailAccess({ onAccess, recovery = false }) {
       }
       await register(payload);
       onAccess(await login(credentials));
-      navigate(location.state?.next || '/profile', { replace: true });
+      navigate(location.state?.next || '/student', { replace: true });
     } catch (requestError) {
       setError(getApiError(requestError));
     } finally {

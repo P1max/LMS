@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
+import ScheduleExport from '../student/ScheduleExport.jsx';
 import { useResource } from '../../useResource.js';
 
 const attendanceLabels = {
@@ -16,7 +17,10 @@ export function Schedule({ account }) {
   const meetingId = params.get('meeting');
   const meetings = meetingId ? data?.filter(({ id }) => String(id) === meetingId) : data;
   return <main className="studio-container">
-    <h1>Моё расписание</h1>
+    <header className="student-panel-heading schedule-heading">
+      <h1>Моё расписание</h1>
+      <ScheduleExport />
+    </header>
     <p>{account.groupName ? `Группа ${account.groupName}. Посещаемость и оценки отображаются рядом с занятиями.` : 'Расписание учебных занятий и ваши отметки.'}</p>
     {loading && <p role="status">Загружаем расписание…</p>}
     {error && <p role="alert">{error}</p>}

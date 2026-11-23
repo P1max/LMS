@@ -3,6 +3,9 @@ const { authenticate } = require('../../middleware/auth');
 const { validId, fail, rows, academicWrite } = require('../academic/store');
 const { notifyJournal, notifySchedule } = require('../notifications/store');
 
+const { studentSchedulePredicate, dashboardForStudent, calendarForStudent } = require('./studentSchedule');
+const { scheduleCalendar } = require('./calendar');
+
 const router = express.Router();
 const attendanceValues = ['present', 'absent', 'late', 'excused'];
 const cleanText = (value) => typeof value === 'string' ? value.trim() : '';
@@ -21,13 +24,28 @@ router.get('/schedule', async (req, res) => {
   const schedule = await rows(`
     SELECT visible.*, record.attendance, record.grade FROM (${meetingsQuery}) visible
     LEFT JOIN "ClassRecords" record ON record."meetingId" = visible.id AND record."studentId" = :userId
-    WHERE record.id IS NOT NULL OR visible."groupId" = :groupId OR (
-      visible."groupId" IS NULL AND EXISTS (SELECT 1 FROM "Enrollments" enrollment
-        WHERE enrollment."userId" = :userId AND enrollment."courseId" = visible."courseId")
-    )
+    WHERE record.id IS NOT NULL OR ${studentSchedulePredicate('visible')}
     ORDER BY visible."startsAt", visible.id
   `, { userId: req.user.id, groupId: req.user.groupId });
   return res.json({ data: schedule });
+});
+
+function requireStudent(req, _res, next) {
+  if (req.user.role !== 'student') fail(403, 'Личный кабинет доступен студенту');
+  next();
+}
+
+router.get('/dashboard', requireStudent, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store').json({ data: await dashboardForStudent(req.user) });
+});
+
+router.get('/schedule/calendar.ics', requireStudent, async (req, res) => {
+  const meetings = await calendarForStudent(req.user);
+  res.set({
+    'Content-Type': 'text/calendar; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="semester-schedule.ics"',
+    'Cache-Control': 'private, no-store',
+  }).send(scheduleCalendar(meetings));
 });
 
 router.get('/meetings', async (req, res) => {

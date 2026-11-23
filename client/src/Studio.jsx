@@ -9,6 +9,7 @@ import { Materials, MaterialsProgram, MaterialsEditor } from './features/materia
 import { Notifications, NotificationsLink, NotificationsProvider } from './features/notifications/Notifications.jsx';
 import Profile, { Avatar, useAvatar } from './features/profile/Profile.jsx';
 import EmailAccess from './features/profile/EmailAccess.jsx';
+import StudentDashboard from './features/student/StudentDashboard.jsx';
 import Catalog from './features/learning/Catalog.jsx';
 import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
 import './studio.css';
@@ -155,7 +156,8 @@ export default function Studio() {
         <header className="studio-top">
           <Link className="studio-brand" to="/">Семестр</Link>
           <nav aria-label="Главное меню">
-            <NavLink end to="/">Каталог</NavLink>
+            {account?.role === 'student' && <NavLink to="/student">Мой кабинет</NavLink>}
+            <NavLink end to="/catalog">Каталог</NavLink>
             {account?.role === 'student' && <NavLink to="/schedule">Моё расписание</NavLink>}
             {account?.role === 'student' && <NotificationsLink />}
             {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
@@ -170,7 +172,11 @@ export default function Studio() {
           ) : <Link to="/login">Войти</Link>}</div>
         </header>
         <Routes>
-          <Route path="/" element={<Catalog account={account} />} />
+          <Route path="/" element={account?.role === 'student' ? <Navigate to="/student" replace /> : <Navigate to="/catalog" replace />} />
+          <Route path="/catalog" element={<Catalog account={account} />} />
+          <Route path="/student" element={profileLoading ? loadingView : !account
+            ? <Navigate to="/login" state={{ next: '/student' }} replace />
+            : account.role === 'student' ? <StudentDashboard account={account} /> : <Navigate to="/catalog" replace />} />
           <Route path="/courses/:courseId" element={<CourseRoute account={account} />} />
           <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
           <Route path="/login" element={<AccessForm onAccess={acceptAccess} passwordUpdated={passwordUpdated} />} />
@@ -191,7 +197,7 @@ export default function Studio() {
           <Route path="/materials/groups/:groupId/courses/:courseId/lessons/:lessonId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsEditor account={account} /> : <Navigate to="/" replace />} />
           <Route path="/academic" element={profileLoading ? loadingView : account?.role === 'admin' ? <AcademicAdmin account={account} /> : <Navigate to="/" replace />} />
           <Route path="/manage" element={profileLoading ? loadingView : account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
-          <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/">Перейти в каталог</Link></main>} />
+          <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/catalog">Перейти в каталог</Link></main>} />
         </Routes>
       </div>
     </NotificationsProvider>
