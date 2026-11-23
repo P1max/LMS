@@ -21,6 +21,7 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
       displayName: { type: DataTypes.STRING(90), allowNull: true },
+      sessionVersion: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       emailVerifiedAt: { type: DataTypes.DATE, allowNull: true },
       groupId: { type: DataTypes.INTEGER, allowNull: true },
       role: {

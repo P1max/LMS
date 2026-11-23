@@ -1,5 +1,4 @@
-const jwt = require('jsonwebtoken');
-const { User } = require('../models');
+const { readSession } = require('../features/accounts/sessions');
 
 async function authenticate(req, res, next) {
   const authorization = req.get('Authorization');
@@ -9,16 +8,9 @@ async function authenticate(req, res, next) {
     return res.status(401).json({ error: 'Authorization token is required' });
   }
 
-  let claims;
-  try {
-    claims = jwt.verify(token, process.env.JWT_SECRET);
-  } catch (_error) {
-    return res.status(401).json({ error: 'Invalid or expired token' });
-  }
-
-  const user = await User.findByPk(claims.id, { attributes: ['id', 'email', 'role', 'groupId'] });
-  if (!user) return res.status(401).json({ error: 'Invalid or expired token' });
-  req.user = user.get({ plain: true });
+  const session = await readSession(token);
+  if (!session) return res.status(401).json({ error: 'Войдите в систему снова' });
+  req.user = session.user;
   return next();
 }
 

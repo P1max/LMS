@@ -28,7 +28,7 @@ async function requireDiscussion(userId, group, course, transaction) {
 
 function allowedRecipients(room, userIds, transaction) {
   return rows(`
-    SELECT actor.id FROM "Users" actor
+    SELECT actor.id, actor."sessionVersion" FROM "Users" actor
     JOIN "TeachingAssignments" assignment ON assignment."groupId" = :groupId AND assignment."courseId" = :courseId
     WHERE actor.id IN (:userIds)
       AND (actor.role = 'admin' OR (actor.role = 'teacher' AND actor.id = assignment."teacherId")

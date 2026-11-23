@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { User } = require('../models');
 const { redisReady } = require('../features/accounts/redis');
-const { normalizedEmail, registrationEmail, sendRegistrationCode, confirmRegistrationCode, limitLogin } = require('../features/accounts/registration');
+const { normalizedEmail, registrationEmail, sendEmailCode, confirmEmailCode, limitLogin, codeSeconds, resendSeconds } = require('../features/accounts/emailCodes');
 
 function publicUser(user) {
   return {
@@ -14,8 +14,8 @@ function publicUser(user) {
 }
 
 async function requestRegistrationCode(req, res) {
-  await sendRegistrationCode(registrationEmail(req.body?.email), req.ip);
-  res.status(202).json({ data: { expiresIn: 600, resendAfter: 60 } });
+  await sendEmailCode('registration', registrationEmail(req.body?.email), req.ip);
+  res.status(202).json({ data: { expiresIn: codeSeconds, resendAfter: resendSeconds } });
 }
 
 async function register(req, res, next) {
@@ -27,7 +27,7 @@ async function register(req, res, next) {
   }
 
   try {
-    await confirmRegistrationCode(email, req.body?.code, req.ip);
+    await confirmEmailCode('registration', email, req.body?.code, req.ip);
     const existingUser = await User.findOne({ where: { email } });
     if (existingUser) {
       return res.status(409).json({ error: 'Email already registered' });
@@ -60,7 +60,7 @@ async function login(req, res, next) {
     }
 
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
+      { id: user.id, email: user.email, role: user.role, version: user.sessionVersion },
       process.env.JWT_SECRET,
       { expiresIn: '1h' },
     );

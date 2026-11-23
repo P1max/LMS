@@ -193,3 +193,7 @@
 .registration-address { overflow-wrap: anywhere; }
 .registration-controls { margin-bottom: .85rem; }
 @media (max-width: 680px) { .profile-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.access-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .55rem 1rem; }
+.profile-security { grid-column: 2; }
+@media (max-width: 680px) { .profile-security { grid-column: auto; } }

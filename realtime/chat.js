@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+const { readSession } = require('../features/accounts/sessions');
 const { Server } = require('socket.io');
 const { User } = require('../models');
 const { academicWrite, fail } = require('../features/academic/store');
@@ -19,16 +19,13 @@ function attachChat(server) {
   io.use(async (socket, next) => {
     try {
       const { token, groupId, courseId } = socket.handshake.auth || {};
-      let claims;
-      try {
-        claims = jwt.verify(token, process.env.JWT_SECRET);
-      } catch {
-        fail(401, 'Войдите в систему, чтобы открыть обсуждение');
-      }
-      const room = await requireDiscussion(claims.id, groupId, courseId);
-      socket.data.discussion = room;
-      socket.data.userId = claims.id;
-      socket.data.expiresAt = claims.exp * 1000;
+      const session = await readSession(token);
+      if (!session) fail(401, 'Войдите в систему, чтобы открыть обсуждение');
+      const { user, expiresAt } = session;
+      socket.data.discussion = await requireDiscussion(user.id, groupId, courseId);
+      socket.data.userId = user.id;
+      socket.data.version = user.sessionVersion;
+      socket.data.expiresAt = expiresAt;
       return next();
     } catch (error) {
       return next(new Error(error.status ? error.message : 'Не удалось открыть обсуждение'));
@@ -36,7 +33,7 @@ function attachChat(server) {
   });
 
   io.on('connection', async (socket) => {
-    const { discussion, userId, expiresAt } = socket.data;
+    const { discussion, userId, expiresAt, version } = socket.data;
     const room = roomName(discussion);
     const timer = setTimeout(() => socket.disconnect(), Math.max(0, expiresAt - Date.now()));
     socket.once('disconnect', () => clearTimeout(timer));
@@ -60,7 +57,7 @@ function attachChat(server) {
 
       try {
         const message = await academicWrite(userId, async (transaction, actor) => {
-          if (!socket.connected || expiresAt <= Date.now()) fail(401, 'Войдите в систему снова');
+          if (!socket.connected || expiresAt <= Date.now() || actor.sessionVersion !== version) fail(401, 'Войдите в систему снова');
           const { groupId, courseId } = await requireDiscussion(userId, discussion.groupId, discussion.courseId, transaction);
           if (!isMongoConnected()) fail(503, 'Сообщения временно недоступны');
           const key = { groupId, courseId, authorId: userId, clientId };
@@ -85,9 +82,9 @@ function attachChat(server) {
           const recipients = await io.in(room).fetchSockets();
           if (recipients.length) {
             const current = await allowedRecipients(discussion, [...new Set(recipients.map((peer) => peer.data.userId))], transaction);
-            const allowed = new Set(current.map(({ id }) => id));
+            const allowed = new Map(current.map(({ id, sessionVersion }) => [id, sessionVersion]));
             for (const peer of recipients) {
-              if (allowed.has(peer.data.userId) && peer.data.expiresAt > Date.now()) peer.emit('chat:message', message);
+              if (allowed.get(peer.data.userId) === peer.data.version && peer.data.expiresAt > Date.now()) peer.emit('chat:message', message);
               else peer.disconnect();
             }
           }

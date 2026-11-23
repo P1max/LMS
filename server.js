@@ -22,7 +22,7 @@ const { attachChat } = require('./realtime/chat');
 const { attachLearningUpdates } = require('./realtime/learning');
 
 const { connectRedis, redisReady } = require('./features/accounts/redis');
-const { checkMailConfig } = require('./features/accounts/registration');
+const { checkMailConfig } = require('./features/accounts/emailCodes');
 
 const app = express();
 const server = http.createServer(app);
@@ -32,6 +32,13 @@ app.locals.notifyProgress = (courseId) => updates.emit('progress:changed', { cou
 app.locals.revokeLearningAccess = (userId) => {
   for (const socket of updates.sockets.values()) {
     if (socket.data.userId === userId) socket.disconnect();
+  }
+};
+app.locals.revokeSessions = (userId, currentVersion) => {
+  for (const namespace of [io.of('/'), updates]) {
+    for (const socket of namespace.sockets.values()) {
+      if (socket.data.userId === userId && socket.data.version < currentVersion) socket.disconnect();
+    }
   }
 };
 const PORT = Number(process.env.PORT) || 3000;

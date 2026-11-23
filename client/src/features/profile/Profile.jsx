@@ -29,7 +29,7 @@ export function useAvatar(accountId, version) {
   return image && image.accountId === accountId && image.version === version ? image.url : null;
 }
 
-export default function Profile({ account, avatar, onUpdate }) {
+export default function Profile({ account, avatar, onUpdate, onPasswordChanged }) {
   const [name, setName] = useState(account.displayName || '');
   const [busy, setBusy] = useState('');
   const [feedback, setFeedback] = useState(null);
@@ -98,6 +98,44 @@ export default function Profile({ account, avatar, onUpdate }) {
         </div>
         {feedback && <p className={feedback.error ? 'studio-error' : 'profile-feedback'} role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
       </section>
+      <PasswordSettings onChanged={onPasswordChanged} />
     </div>
   </main>;
+}
+
+function PasswordSettings({ onChanged }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function changePassword(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const password = fields.get('password');
+    if (password !== fields.get('repeatPassword')) {
+      setError('Новый пароль и повтор должны совпадать');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await saveData('/profile/password', { currentPassword: fields.get('currentPassword'), password }, 'put');
+      onChanged();
+    } catch (requestError) {
+      setError(getApiError(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="profile-card profile-security" aria-label="Безопасность профиля">
+    <h2>Безопасность</h2>
+    <p>После смены пароля потребуется войти заново на всех устройствах.</p>
+    <form className="profile-form" onSubmit={changePassword}>
+      <label>Текущий пароль<input name="currentPassword" autoComplete="current-password" type="password" maxLength={72} required /></label>
+      <label>Новый пароль<input name="password" autoComplete="new-password" type="password" minLength={8} maxLength={72} required /></label>
+      <label>Повторите новый пароль<input name="repeatPassword" autoComplete="new-password" type="password" minLength={8} maxLength={72} required /></label>
+      {error && <p className="studio-error" role="alert">{error}</p>}
+      <button className="studio-outline" disabled={busy}>Изменить пароль</button>
+    </form>
+  </section>;
 }

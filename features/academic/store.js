@@ -18,7 +18,7 @@ async function rows(sql, replacements = {}, transaction) {
 async function academicWrite(userId, callback) {
   return sequelize.transaction(async (transaction) => {
     await rows('SELECT pg_advisory_xact_lock(482019)', {}, transaction);
-    const [actor] = await rows('SELECT id, role, "groupId" FROM "Users" WHERE id = :userId', { userId }, transaction);
+    const [actor] = await rows('SELECT id, role, "groupId", "sessionVersion" FROM "Users" WHERE id = :userId', { userId }, transaction);
     if (!actor) fail(401, 'Войдите снова');
     return callback(transaction, actor);
   });

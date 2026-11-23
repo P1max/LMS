@@ -29,6 +29,24 @@ Content-Type: application/json
   "password": "Student123!"
 }
 
+### Запросить отдельный код восстановления
+POST {{baseUrl}}/auth/recovery-code
+Content-Type: application/json
+
+{
+  "email": "student@lms.local"
+}
+
+### Восстановить пароль (вставь код из нового письма)
+POST {{baseUrl}}/auth/password-reset
+Content-Type: application/json
+
+{
+  "email": "student@lms.local",
+  "password": "NewStudent123!",
+  "code": "paste-recovery-code"
+}
+
 ### Войти администратором (учётные данные из локального .env)
 POST {{baseUrl}}/auth/login
 Content-Type: application/json

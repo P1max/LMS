@@ -1,15 +1,14 @@
-const jwt = require('jsonwebtoken');
-const { User } = require('../models');
+const { readSession } = require('../features/accounts/sessions');
 
 function attachLearningUpdates(io) {
   const updates = io.of('/learning-updates');
   updates.use(async (socket, next) => {
     try {
-      const account = jwt.verify(socket.handshake.auth?.token, process.env.JWT_SECRET);
-      const user = await User.findByPk(account.id, { attributes: ['id', 'role'] });
-      if (user?.role !== 'admin') return next(new Error('Admin role required'));
-      socket.data.userId = user.id;
-      socket.data.expiresAt = account.exp * 1000;
+      const session = await readSession(socket.handshake.auth?.token);
+      if (!session || session.user.role !== 'admin') return next(new Error('Admin role required'));
+      socket.data.userId = session.user.id;
+      socket.data.version = session.user.sessionVersion;
+      socket.data.expiresAt = session.expiresAt;
       return next();
     } catch {
       return next(new Error('Invalid or expired token'));

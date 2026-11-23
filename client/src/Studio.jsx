@@ -8,7 +8,7 @@ import { Journal, MeetingJournal, Schedule } from './features/journal/Journal.js
 import { Materials, MaterialsProgram, MaterialsEditor } from './features/materials/Materials.jsx';
 import { Notifications, NotificationsLink, NotificationsProvider } from './features/notifications/Notifications.jsx';
 import Profile, { Avatar, useAvatar } from './features/profile/Profile.jsx';
-import Register from './features/profile/Register.jsx';
+import EmailAccess from './features/profile/EmailAccess.jsx';
 import Catalog from './features/learning/Catalog.jsx';
 import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
 import './studio.css';
@@ -24,7 +24,7 @@ function readAccount() {
   }
 }
 
-function AccessForm({ onAccess }) {
+function AccessForm({ onAccess, passwordUpdated }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -51,13 +51,15 @@ function AccessForm({ onAccess }) {
     <main className="studio-container">
       <section className="access-panel">
         <h1>Вход в Семестр</h1>
+        {passwordUpdated && <p role="status" className="profile-feedback">Пароль обновлён. Войдите с новым паролем.</p>}
         <form onSubmit={submit}>
           <label>Электронная почта<input name="email" autoComplete="email" type="email" maxLength={254} required /></label>
           <label>Пароль<input name="password" autoComplete="current-password" type="password" maxLength={72} required /></label>
           {error && <p className="studio-error" role="alert">{error}</p>}
           <button className="studio-primary" disabled={busy}>Войти</button>
         </form>
-        <p><Link to="/register" state={location.state}>Создать аккаунт студента</Link></p>
+        <div className="access-links"><Link to="/recovery" state={location.state}>Забыли пароль?</Link>
+        <Link to="/register" state={location.state}>Создать аккаунт студента</Link></div>
       </section>
     </main>
   );
@@ -73,6 +75,7 @@ export default function Studio() {
   const navigate = useNavigate();
   const location = useLocation();
   const [verifiedAccountId, setVerifiedAccountId] = useState(null);
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
 
   const accountId = account?.id;
   const avatar = useAvatar(accountId, account?.avatarVersion);
@@ -91,17 +94,19 @@ export default function Studio() {
       controller?.abort();
       const request = new AbortController();
       controller = request;
+      const token = localStorage.getItem('token');
+      const currentRequest = () => !request.signal.aborted && token === localStorage.getItem('token');
       try {
         const profile = await getData('/profile', request.signal);
-        if (request.signal.aborted) return;
+        if (!currentRequest()) return;
         setAccount(profile);
       } catch (error) {
-        if (request.signal.aborted || error.response?.status !== 401) return;
+        if (!currentRequest() || error.response?.status !== 401) return;
         localStorage.removeItem('token');
         localStorage.removeItem('lms-user');
         setAccount(null);
       } finally {
-        if (!request.signal.aborted) setVerifiedAccountId(accountId);
+        if (currentRequest()) setVerifiedAccountId(accountId);
       }
     }
     syncProfile();
@@ -110,19 +115,38 @@ export default function Studio() {
   }, [accountId]);
 
   function acceptAccess({ token, user }) {
+    setPasswordUpdated(false);
     localStorage.setItem('token', token);
     localStorage.setItem('lms-user', JSON.stringify(user));
     setVerifiedAccountId(null);
     setAccount(user);
   }
 
-  function logout() {
+  function clearSession() {
     localStorage.removeItem('token');
     localStorage.removeItem('lms-user');
     setVerifiedAccountId(null);
     setAccount(null);
+  }
+
+  function logout() {
+    clearSession();
     navigate('/');
   }
+
+  function passwordChanged(next = '/profile') {
+    setPasswordUpdated(true);
+    clearSession();
+    navigate('/login', { replace: true, state: { next } });
+  }
+
+  useEffect(() => {
+    function expireSession() {
+      clearSession();
+    }
+    window.addEventListener('lms:session-ended', expireSession);
+    return () => window.removeEventListener('lms:session-ended', expireSession);
+  }, []);
 
   const loadingView = <main className="studio-container"><p role="status">Проверяем доступ…</p></main>;
   return (
@@ -149,10 +173,11 @@ export default function Studio() {
           <Route path="/" element={<Catalog account={account} />} />
           <Route path="/courses/:courseId" element={<CourseRoute account={account} />} />
           <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
-          <Route path="/login" element={<AccessForm onAccess={acceptAccess} />} />
-          <Route path="/register" element={<Register onAccess={acceptAccess} />} />
+          <Route path="/login" element={<AccessForm onAccess={acceptAccess} passwordUpdated={passwordUpdated} />} />
+          <Route path="/register" element={<EmailAccess key="register" onAccess={acceptAccess} />} />
+          <Route path="/recovery" element={<EmailAccess key="recovery" recovery onAccess={passwordChanged} />} />
           <Route path="/profile" element={profileLoading ? loadingView : account ? <Profile key={account.id}
-            account={account} avatar={avatar} onUpdate={(changes) => setAccount((current) => current && { ...current, ...changes })} />
+            account={account} avatar={avatar} onPasswordChanged={passwordChanged} onUpdate={(changes) => setAccount((current) => current && { ...current, ...changes })} />
             : <Navigate to="/login" state={{ next: '/profile' }} replace />} />
           <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
           <Route path="/notifications" element={profileLoading ? loadingView : account?.role === 'student'

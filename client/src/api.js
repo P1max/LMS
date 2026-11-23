@@ -14,6 +14,16 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(undefined, (error) => {
+  const token = localStorage.getItem('token');
+  if (error.response?.status === 401 && token &&
+      error.config?.headers?.Authorization === `Bearer ${token}` &&
+      !error.config?.url?.startsWith('/auth/')) {
+    window.dispatchEvent(new Event('lms:session-ended'));
+  }
+  return Promise.reject(error);
+});
+
 export function getApiError(error) {
   if (error.response?.data?.error) {
     return error.response.data.error;
