@@ -14,7 +14,7 @@ function roomName({ groupId, courseId }) {
 }
 
 function attachChat(server) {
-  const io = new Server(server, { cors: { origin: '*' }, maxHttpBufferSize: 8 * 1024 });
+  const io = new Server(server, { cors: { origin: process.env.APP_ORIGIN || '*' }, maxHttpBufferSize: 8 * 1024 });
 
   io.use(async (socket, next) => {
     try {
@@ -75,9 +75,9 @@ function attachChat(server) {
             const lessons = await discussionLessons({ groupId, courseId }, transaction);
             if (!lessons.some(({ id }) => id === lessonId)) fail(400, 'Занятие не входит в опубликованную программу группы');
           }
-          const author = await User.findByPk(userId, { attributes: ['email'], transaction });
+          const author = await User.findByPk(userId, { attributes: ['email', 'displayName'], transaction });
           const saved = await DiscussionMessage.create({
-            ...key, author: author.email.split('@')[0], authorRole: actor.role, lessonId, text,
+            ...key, author: author.displayName || author.email.split('@')[0], authorRole: actor.role, lessonId, text,
           });
           const message = publicMessage(saved.toObject());
 

@@ -166,3 +166,30 @@
 .review-badge { color: #713f12; background: #fef3c7; padding: .25rem .55rem; border-radius: .45rem; font-weight: 700; font-size: .85rem; }
 
 .studio .course-management .course-item, .studio .catalog-list li { overflow-wrap: anywhere; }
+
+.account-profile-link { display: inline-flex; align-items: center; gap: .55rem; }
+.profile-avatar { display: inline-grid; place-items: center; flex: none; overflow: hidden; width: 2rem; aspect-ratio: 1; border-radius: 50%; color: #15415a; background: #d7ebf4; font-size: .85rem; font-weight: 750; }
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-avatar-large { width: 5rem; font-size: 1.8rem; }
+.profile-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr); align-items: start; gap: 1.2rem; }
+.profile-card { min-width: 0; padding: clamp(1rem, 4vw, 1.65rem); border: 1px solid var(--line); border-radius: .65rem; background: #fff; overflow-wrap: anywhere; }
+.profile-card h2 { margin: 0 0 .6rem; font-size: 1.3rem; }
+.profile-card h3, .profile-card p { margin: 0 0 .6rem; }
+.profile-summary { display: grid; gap: 1rem; }
+.profile-summary dl { margin: 0; padding-top: .8rem; border-top: 1px solid var(--line); }
+.profile-summary dl div { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .35rem 0; }
+.profile-summary dt { color: #466275; }
+.profile-summary dd { margin: 0; font-weight: 650; }
+.profile-verified, .profile-unverified { display: inline-block; border-radius: .3rem; padding: .2rem .45rem; background: #e6f4eb; color: #155838; font-size: .85rem; }
+.profile-unverified { background: #edf2f7; color: #466275; }
+.profile-form { display: grid; align-items: start; justify-items: start; gap: .6rem; }
+.profile-form label { width: 100%; max-width: 30rem; }
+.profile-form p, .profile-photo p { color: #466275; }
+.profile-photo { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.profile-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.profile-card .profile-feedback, .profile-card .studio-error { margin: .85rem 0 0; }
+.profile-feedback { color: #155838; }
+.registration-step { color: #466275; font-size: .9rem; }
+.registration-address { overflow-wrap: anywhere; }
+.registration-controls { margin-bottom: .85rem; }
+@media (max-width: 680px) { .profile-grid { grid-template-columns: minmax(0, 1fr); } }

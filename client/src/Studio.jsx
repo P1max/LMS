@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { getApiError, getData, login, register } from './api.js';
+import { getApiError, getData, login } from './api.js';
 import AcademicAdmin from './features/academic/AcademicAdmin.jsx';
 import CourseManagement from './features/management/CourseManagement.jsx';
 import { Discussions, DiscussionRoom } from './features/discussions/Discussions.jsx';
 import { Journal, MeetingJournal, Schedule } from './features/journal/Journal.jsx';
 import { Materials, MaterialsProgram, MaterialsEditor } from './features/materials/Materials.jsx';
 import { Notifications, NotificationsLink, NotificationsProvider } from './features/notifications/Notifications.jsx';
+import Profile, { Avatar, useAvatar } from './features/profile/Profile.jsx';
+import Register from './features/profile/Register.jsx';
 import Catalog from './features/learning/Catalog.jsx';
 import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
 import './studio.css';
@@ -22,8 +24,7 @@ function readAccount() {
   }
 }
 
-function AccessForm({ kind, onAccess }) {
-  const registering = kind === 'register';
+function AccessForm({ onAccess }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -37,7 +38,6 @@ function AccessForm({ kind, onAccess }) {
     setBusy(true);
     setError('');
     try {
-      if (registering) await register(credentials);
       onAccess(await login(credentials));
       navigate(next, { replace: true });
     } catch (requestError) {
@@ -50,14 +50,14 @@ function AccessForm({ kind, onAccess }) {
   return (
     <main className="studio-container">
       <section className="access-panel">
-        <h1>{registering ? 'Создать аккаунт' : 'Вход в Семестр'}</h1>
+        <h1>Вход в Семестр</h1>
         <form onSubmit={submit}>
           <label>Электронная почта<input name="email" autoComplete="email" type="email" maxLength={254} required /></label>
-          <label>Пароль<input name="password" autoComplete={registering ? 'new-password' : 'current-password'} type="password" minLength={registering ? 8 : undefined} maxLength={72} required /></label>
+          <label>Пароль<input name="password" autoComplete="current-password" type="password" maxLength={72} required /></label>
           {error && <p className="studio-error" role="alert">{error}</p>}
-          <button className="studio-primary" disabled={busy}>{registering ? 'Создать аккаунт' : 'Войти'}</button>
+          <button className="studio-primary" disabled={busy}>Войти</button>
         </form>
-        <p><Link to={registering ? '/login' : '/register'} state={location.state}>{registering ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт студента'}</Link></p>
+        <p><Link to="/register" state={location.state}>Создать аккаунт студента</Link></p>
       </section>
     </main>
   );
@@ -75,6 +75,11 @@ export default function Studio() {
   const [verifiedAccountId, setVerifiedAccountId] = useState(null);
 
   const accountId = account?.id;
+  const avatar = useAvatar(accountId, account?.avatarVersion);
+
+  useEffect(() => {
+    if (account) localStorage.setItem('lms-user', JSON.stringify(account));
+  }, [account]);
   const profileLoading = !!accountId && accountId !== verifiedAccountId;
   const canEditMaterials = account?.role === 'admin' || account?.role === 'teacher';
   const canOpenJournal = account?.role === 'admin' || account?.role === 'teacher' || account?.isGroupLeader;
@@ -90,7 +95,6 @@ export default function Studio() {
         const profile = await getData('/profile', request.signal);
         if (request.signal.aborted) return;
         setAccount(profile);
-        localStorage.setItem('lms-user', JSON.stringify(profile));
       } catch (error) {
         if (request.signal.aborted || error.response?.status !== 401) return;
         localStorage.removeItem('token');
@@ -137,15 +141,19 @@ export default function Studio() {
             {account?.role === 'admin' && <NavLink to="/manage">Курсы и настройки</NavLink>}
           </nav>
           <div className="studio-account">{account ? (
-            <><span title={account.email}>{account.email}</span><button onClick={logout}>Выйти</button></>
+            <><Link to="/profile" className="account-profile-link"><Avatar name={account.displayName || account.email} src={avatar} />
+              <span title={account.displayName || account.email}>Мой профиль</span></Link><button onClick={logout}>Выйти</button></>
           ) : <Link to="/login">Войти</Link>}</div>
         </header>
         <Routes>
           <Route path="/" element={<Catalog account={account} />} />
           <Route path="/courses/:courseId" element={<CourseRoute account={account} />} />
           <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
-          <Route path="/login" element={<AccessForm key="login" kind="login" onAccess={acceptAccess} />} />
-          <Route path="/register" element={<AccessForm key="register" kind="register" onAccess={acceptAccess} />} />
+          <Route path="/login" element={<AccessForm onAccess={acceptAccess} />} />
+          <Route path="/register" element={<Register onAccess={acceptAccess} />} />
+          <Route path="/profile" element={profileLoading ? loadingView : account ? <Profile key={account.id}
+            account={account} avatar={avatar} onUpdate={(changes) => setAccount((current) => current && { ...current, ...changes })} />
+            : <Navigate to="/login" state={{ next: '/profile' }} replace />} />
           <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
           <Route path="/notifications" element={profileLoading ? loadingView : account?.role === 'student'
             ? <Notifications key={account.id} /> : <Navigate to="/" replace />} />

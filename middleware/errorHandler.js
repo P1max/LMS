@@ -8,7 +8,11 @@ function errorHandler(err, req, res, _next) {
   }
 
   if (err.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'Размер запроса превышает 100 КБ' });
+    const limit = req.path === '/profile/avatar' && !req.is('application/json') ? '4 МБ' : '100 КБ';
+    return res.status(413).json({ error: `Размер запроса превышает ${limit}` });
+  }
+  if (err.type === 'encoding.unsupported') {
+    return res.status(415).json({ error: 'Сжатый формат запроса не поддерживается' });
   }
 
   if (err.name === 'SequelizeValidationError') {

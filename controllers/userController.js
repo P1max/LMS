@@ -7,8 +7,10 @@ async function getProfile(req, res, next) {
   try {
     const [user] = await rows(`
       SELECT student.id, student.email, student.role, student."groupId", student."createdAt", student."updatedAt",
+        student."displayName", student."emailVerifiedAt", avatar.version AS "avatarVersion",
         academic_group.name AS "groupName", COALESCE(academic_group."leaderId" = student.id, false) AS "isGroupLeader"
       FROM "Users" student LEFT JOIN "AcademicGroups" academic_group ON academic_group.id = student."groupId"
+      LEFT JOIN "UserAvatars" avatar ON avatar."userId" = student.id
       WHERE student.id = :id
     `, { id: req.user.id });
     if (!user) return res.status(404).json({ error: 'User not found' });

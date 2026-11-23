@@ -1,13 +1,23 @@
-@baseUrl = http://localhost:3000
+@baseUrl = http://localhost:5001
 @token = paste-token-here
+@registrationCode = paste-code-from-mailpit
 
-### Зарегистрировать студента
+### Запросить код регистрации (локальное письмо в Mailpit на http://localhost:8025)
+POST {{baseUrl}}/auth/registration-code
+Content-Type: application/json
+
+{
+  "email": "student@lms.local"
+}
+
+### Зарегистрировать студента с кодом из письма
 POST {{baseUrl}}/auth/register
 Content-Type: application/json
 
 {
   "email": "student@lms.local",
-  "password": "Student123!"
+  "password": "Student123!",
+  "code": "{{registrationCode}}"
 }
 
 ### Войти студентом
@@ -19,13 +29,13 @@ Content-Type: application/json
   "password": "Student123!"
 }
 
-### Войти администратором (пароль из seed)
+### Войти администратором (учётные данные из локального .env)
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
   "email": "admin@lms.local",
-  "password": "Admin123!"
+  "password": "replace-with-local-admin-password"
 }
 
 ### Получить профиль текущего пользователя

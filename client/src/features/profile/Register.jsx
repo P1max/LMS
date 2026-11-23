@@ -1,0 +1,88 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { getApiError, login, register, saveData } from '../../api.js';
+
+export default function Register({ onAccess }) {
+  const [email, setEmail] = useState('');
+  const [step, setStep] = useState('email');
+  const [deadline, setDeadline] = useState(0);
+  const [now, setNow] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const wait = Math.max(0, Math.ceil((deadline - now) / 1000));
+
+  useEffect(() => {
+    if (!deadline) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= deadline) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
+
+  async function sendCode() {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const { resendAfter } = await saveData('/auth/registration-code', { email });
+      const current = Date.now();
+      setNow(current);
+      setDeadline(current + resendAfter * 1000);
+      setStep('code');
+      setNotice('Проверьте почту, включая папку «Спам». Если аккаунт уже есть, войдите с паролем.');
+    } catch (requestError) {
+      setError(getApiError(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirm(event) {
+    event.preventDefault();
+    if (step === 'email') return sendCode();
+    const fields = new FormData(event.currentTarget);
+    const credentials = { email, password: fields.get('password') };
+    setBusy(true);
+    setError('');
+    try {
+      await register({ ...credentials, code: fields.get('code') });
+      onAccess(await login(credentials));
+      navigate(location.state?.next || '/profile', { replace: true });
+    } catch (requestError) {
+      setError(getApiError(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <main className="studio-container">
+    <section className="access-panel">
+      <h1>Создать аккаунт</h1>
+      <p className="registration-step">Шаг {step === 'email' ? '1' : '2'} из 2</p>
+      {step === 'code' && <p className="registration-address">Код для <strong>{email}</strong></p>}
+      <form onSubmit={confirm}>
+        {step === 'email' ? <label>Электронная почта
+          <input value={email} onChange={(event) => setEmail(event.target.value)} name="email" autoComplete="email" type="email" maxLength={254} required />
+        </label> : <>
+          <label>Код из письма<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required /></label>
+          <label>Пароль<input name="password" autoComplete="new-password" type="password" minLength={8} maxLength={72} required /></label>
+        </>}
+        {error && <p className="studio-error" role="alert">{error}</p>}
+        <button className="studio-primary" disabled={busy}>{step === 'email' ? 'Получить код' : 'Подтвердить и войти'}</button>
+      </form>
+      {step === 'code' && <>
+        {notice && <p role="status">{notice}</p>}
+        <div className="profile-actions registration-controls">
+          <button className="studio-outline" disabled={busy || wait > 0} onClick={sendCode}>{wait ? `Повторить через ${wait} с` : 'Отправить код ещё раз'}</button>
+          <button className="studio-outline" disabled={busy} onClick={() => { setStep('email'); setError(''); }}>Изменить адрес</button>
+        </div>
+      </>}
+      <p><Link to="/login" state={location.state}>Уже есть аккаунт? Войти</Link></p>
+    </section>
+  </main>;
+}

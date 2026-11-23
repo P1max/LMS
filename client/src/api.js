@@ -77,3 +77,13 @@ export async function saveData(path, body, method = 'post') {
   const response = await api.request({ method, url: path, data: body });
   return response.data.data;
 }
+
+export async function getAvatar(signal) {
+  const response = await api.get('/profile/avatar', { signal, responseType: 'blob' });
+  return response.data;
+}
+
+export async function uploadAvatar(photo) {
+  const response = await api.put('/profile/avatar', photo, { headers: { 'Content-Type': photo.type } });
+  return response.data.data;
+}

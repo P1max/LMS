@@ -23,10 +23,13 @@
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.9.5",
+    "nodemailer": "10.6.1",
     "pg": "^8.23.0",
     "pg-hstore": "^2.3.4",
+    "redis": "6.3.1",
     "sequelize": "^6.37.8",
     "sequelize-cli": "^6.6.5",
+    "sharp": "0.35.5",
     "socket.io": "^4.8.4"
   },
   "devDependencies": {

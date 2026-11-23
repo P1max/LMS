@@ -20,6 +20,8 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING,
         allowNull: false,
       },
+      displayName: { type: DataTypes.STRING(90), allowNull: true },
+      emailVerifiedAt: { type: DataTypes.DATE, allowNull: true },
       groupId: { type: DataTypes.INTEGER, allowNull: true },
       role: {
         type: DataTypes.STRING,
