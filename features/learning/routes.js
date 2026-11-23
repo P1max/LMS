@@ -3,6 +3,8 @@ const { Course, Lesson, Enrollment, LessonCompletion, sequelize } = require('../
 const { authenticate, isAdmin } = require('../../middleware/auth');
 const { isMongoConnected } = require('../../mongo/db');
 const LessonMaterial = require('../../mongo/models/lessonMaterial');
+const GroupMaterial = require('../../mongo/models/groupMaterial');
+const { publishedLessons } = require('../materials/reader');
 
 const router = express.Router();
 const lessonFields = ['id', 'position', 'title'];
@@ -25,9 +27,21 @@ router.get('/courses', async (_req, res) => {
 
 router.get('/courses/:courseId', async (req, res) => {
   const lessons = await Lesson.findAll({
-    where: { courseId: req.course.id }, attributes: lessonFields, order: [['position', 'ASC']],
+    where: { courseId: req.course.id, groupId: null }, attributes: lessonFields, order: [['position', 'ASC']],
   });
   res.json({ data: { course: req.course, lessons } });
+});
+
+async function privateProgram(courseId, groupId) {
+  if (!groupId) return [];
+  const scoped = await Lesson.findAll({ where: { courseId, groupId }, order: [['position', 'ASC']], raw: true });
+  return publishedLessons(scoped);
+}
+
+router.get('/courses/:courseId/program', authenticate, async (req, res) => {
+  const groupId = req.user.role === 'student' ? req.user.groupId : null;
+  const data = await privateProgram(req.course.id, groupId);
+  res.json({ data });
 });
 
 router.get('/courses/:courseId/progress', authenticate, async (req, res) => {
@@ -40,7 +54,8 @@ router.get('/courses/:courseId/progress', authenticate, async (req, res) => {
 
 router.put('/courses/:courseId/enrollment', authenticate, async (req, res) => {
   if (req.user.role !== 'student') return res.status(403).json({ error: 'Запись доступна студентам' });
-  if (!(await Lesson.count({ where: { courseId: req.course.id } }))) {
+  const commonLessons = await Lesson.count({ where: { courseId: req.course.id, groupId: null } });
+  if (!commonLessons && !(await privateProgram(req.course.id, req.user.groupId)).length) {
     return res.status(409).json({ error: 'Программа курса ещё готовится' });
   }
   const [, created] = await Enrollment.findOrCreate({ where: { courseId: req.course.id, userId: req.user.id } });
@@ -57,13 +72,18 @@ async function requireEnrollment(req, res, next) {
 async function loadLesson(req, res, next) {
   if (!parseId(req.params.lessonId)) return res.status(400).json({ error: 'Некорректный номер занятия' });
   req.lesson = await Lesson.findOne({ where: { id: req.params.lessonId, courseId: req.course.id } });
-  if (!req.lesson) return res.status(404).json({ error: 'Занятие не найдено' });
+  if (!req.lesson || (req.lesson.groupId !== null &&
+      (req.user.role !== 'student' || req.user.groupId !== req.lesson.groupId))) {
+    return res.status(404).json({ error: 'Занятие не найдено' });
+  }
   return next();
 }
 
 router.get('/courses/:courseId/lessons/:lessonId', authenticate, requireEnrollment, loadLesson, async (req, res) => {
   if (!isMongoConnected()) return res.status(503).json({ error: 'Материалы временно недоступны' });
-  const material = await LessonMaterial.findById(req.lesson.materialKey).select('blocks').lean();
+  const material = req.lesson.groupId === null
+    ? await LessonMaterial.findById(req.lesson.materialKey).select('blocks').lean()
+    : (await GroupMaterial.findById(req.lesson.materialKey).select('published').lean())?.published;
   if (!material) return res.status(404).json({ error: 'Материал занятия ещё не опубликован' });
   return res.json({ data: { blocks: material.blocks } });
 });
@@ -71,7 +91,10 @@ router.get('/courses/:courseId/lessons/:lessonId', authenticate, requireEnrollme
 router.put('/courses/:courseId/lessons/:lessonId/completion', authenticate, requireEnrollment, loadLesson, async (req, res) => {
   // A completion counts only for a lesson that actually has published content.
   if (!isMongoConnected()) return res.status(503).json({ error: 'Материалы временно недоступны' });
-  if (!(await LessonMaterial.exists({ _id: req.lesson.materialKey }))) {
+  const materialExists = req.lesson.groupId === null
+    ? await LessonMaterial.exists({ _id: req.lesson.materialKey })
+    : await GroupMaterial.exists({ _id: req.lesson.materialKey, publishedAt: { $ne: null } });
+  if (!materialExists) {
     return res.status(404).json({ error: 'Материал занятия ещё не опубликован' });
   }
   const [, created] = await LessonCompletion.findOrCreate({ where: { enrollmentId: req.enrollment.id, lessonId: req.lesson.id } });
@@ -86,7 +109,7 @@ router.get('/courses/:courseId/insights', authenticate, isAdmin, async (req, res
       (SELECT COUNT(*)::integer FROM "Enrollments" WHERE "courseId" = :courseId) AS enrolled
     FROM "Lessons" lesson
     LEFT JOIN "LessonCompletions" completion ON completion."lessonId" = lesson.id
-    WHERE lesson."courseId" = :courseId
+    WHERE lesson."courseId" = :courseId AND lesson."groupId" IS NULL
     GROUP BY lesson.id
     ORDER BY lesson.position
   `, { replacements: { courseId: req.course.id } });

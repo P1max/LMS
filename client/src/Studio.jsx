@@ -5,6 +5,7 @@ import AcademicAdmin from './features/academic/AcademicAdmin.jsx';
 import CourseManagement from './features/management/CourseManagement.jsx';
 import CourseChat from './CourseChat.jsx';
 import { Journal, MeetingJournal, Schedule } from './features/journal/Journal.jsx';
+import { Materials, MaterialsProgram, MaterialsEditor } from './features/materials/Materials.jsx';
 import Catalog from './features/learning/Catalog.jsx';
 import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
 import './studio.css';
@@ -73,6 +74,7 @@ export default function Studio() {
 
   const accountId = account?.id;
   const profileLoading = !!accountId && accountId !== verifiedAccountId;
+  const canEditMaterials = account?.role === 'admin' || account?.role === 'teacher';
   const canOpenJournal = account?.role === 'admin' || account?.role === 'teacher' || account?.isGroupLeader;
 
   useEffect(() => {
@@ -124,6 +126,7 @@ export default function Studio() {
         <nav aria-label="Главное меню">
           <NavLink end to="/">Каталог</NavLink>
           {account?.role === 'student' && <NavLink to="/schedule">Моё расписание</NavLink>}
+          {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
           {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
           {account?.role === 'admin' && <NavLink to="/academic">Группы и доступ</NavLink>}
           <NavLink to="/discussions">Обсуждения</NavLink>
@@ -143,6 +146,9 @@ export default function Studio() {
         <Route path="/journal" element={profileLoading ? loadingView : canOpenJournal ? <Journal account={account} /> : <Navigate to="/" replace />} />
         <Route path="/journal/:meetingId" element={profileLoading ? loadingView : canOpenJournal ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
         <Route path="/discussions" element={<main className="studio-container"><h1>Обсуждения</h1><CourseChat /></main>} />
+        <Route path="/materials" element={profileLoading ? loadingView : canEditMaterials ? <Materials account={account} /> : <Navigate to="/" replace />} />
+        <Route path="/materials/groups/:groupId/courses/:courseId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsProgram account={account} /> : <Navigate to="/" replace />} />
+        <Route path="/materials/groups/:groupId/courses/:courseId/lessons/:lessonId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsEditor account={account} /> : <Navigate to="/" replace />} />
         <Route path="/academic" element={profileLoading ? loadingView : account?.role === 'admin' ? <AcademicAdmin account={account} /> : <Navigate to="/" replace />} />
         <Route path="/manage" element={profileLoading ? loadingView : account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
         <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/">Перейти в каталог</Link></main>} />

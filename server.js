@@ -4,6 +4,7 @@ const cors = require('cors');
 const authRoutes = require('./routes/auth');
 const courseRoutes = require('./routes/courseRoutes');
 const learningRoutes = require('./features/learning/routes');
+const materialsRoutes = require('./features/materials/routes');
 const journalRoutes = require('./features/journal/routes');
 const academicRoutes = require('./features/academic/routes');
 const userRoutes = require('./routes/userRoutes');
@@ -58,6 +59,7 @@ app.get('/', (req, res) => {
 
 app.use('/courses', courseRoutes);
 app.use('/learning', learningRoutes);
+app.use('/materials', materialsRoutes);
 app.use('/journal', journalRoutes);
 app.use('/academic', academicRoutes);
 

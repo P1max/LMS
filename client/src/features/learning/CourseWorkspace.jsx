@@ -3,14 +3,7 @@ import { io } from 'socket.io-client';
 import { Link } from 'react-router-dom';
 import { getApiError, putLearningData } from '../../api.js';
 import { useResource } from '../../useResource.js';
-
-function LessonMaterial({ blocks }) {
-  return blocks.map((block, index) => {
-    if (block.kind === 'code') return <pre key={index}><code>{block.text}</code></pre>;
-    if (block.kind === 'practice') return <aside className="lesson-practice" key={index}><h3>Попробуйте сами</h3><p>{block.text}</p></aside>;
-    return <p className="lesson-text" key={index}>{block.text}</p>;
-  });
-}
+import LessonMaterial from './LessonMaterial.jsx';
 
 function GroupInsights({ courseId, base, account }) {
   const [revision, setRevision] = useState(0);
@@ -61,12 +54,14 @@ export default function CourseWorkspace({ courseId, lessonId, account }) {
   const [actionError, setActionError] = useState('');
   const courseRequest = useResource(base);
   const progressRequest = useResource(account?.role === 'student' ? `${base}/progress` : null, revision, account?.id);
-  const { course, lessons = [] } = courseRequest.data ?? {};
+  const groupProgram = useResource(account?.role === 'student' && account.groupId ? `${base}/program` : null, 0, account?.groupId);
+  const { course, lessons: commonLessons = [] } = courseRequest.data ?? {};
+  const lessons = [...commonLessons, ...(groupProgram.data || [])];
   const selected = lessonId ? lessons.find(({ id }) => String(id) === lessonId) : lessons[0];
   const isEnrolled = progressRequest.data?.enrolled;
   const materialPath = isEnrolled && selected ? `${base}/lessons/${selected.id}` : null;
   const material = useResource(materialPath, 0, account?.id);
-  const completedIds = progressRequest.data?.completedIds ?? [];
+  const completedIds = (progressRequest.data?.completedIds || []).filter((id) => lessons.some((lesson) => lesson.id === id));
   const completed = completedIds.includes(selected?.id);
 
   async function mutate(path) {
@@ -98,19 +93,21 @@ export default function CourseWorkspace({ courseId, lessonId, account }) {
             <label htmlFor="personal-progress">Пройдено {completedIds.length} из {lessons.length}</label>
             <progress id="personal-progress" value={completedIds.length} max={lessons.length || 1} />
           </div>}
-          <ol>{lessons.map((lesson) => (
+          <ol>{lessons.map((lesson, index) => (
             <li key={lesson.id}>
               <Link to={`${coursePath}/lessons/${lesson.id}`} aria-current={selected?.id === lesson.id ? 'page' : undefined}>
-                <span className="lesson-position" aria-label={completedIds.includes(lesson.id) ? 'Пройдено' : undefined}>{completedIds.includes(lesson.id) ? '✓' : lesson.position}</span>
+                <span className="lesson-position" aria-label={completedIds.includes(lesson.id) ? 'Пройдено' : undefined}>{completedIds.includes(lesson.id) ? '✓' : index + 1}</span>
                 <span>{lesson.title}</span>
               </Link>
             </li>
           ))}</ol>
-          {!lessons.length && <p>Занятия ещё готовятся.</p>}
+          {groupProgram.loading && <p role="status">Загружаем программу группы…</p>}
+          {groupProgram.error && <p className="studio-error" role="alert">{groupProgram.error}</p>}
+          {!lessons.length && !groupProgram.loading && !groupProgram.error && <p>Занятия ещё готовятся.</p>}
         </aside>
         {account?.role === 'admin' ? <GroupInsights courseId={courseId} base={base} account={account} /> : (
           <article className="lesson-content">
-            <h2>{selected?.title || (lessonId ? 'Занятие не найдено' : 'О курсе')}</h2>
+            <h2>{selected?.title || (lessonId && !groupProgram.loading ? 'Занятие не найдено' : 'О курсе')}</h2>
             {progressRequest.loading && <p role="status">Загружаем прогресс…</p>}
             {progressRequest.error && <p role="alert">{progressRequest.error}</p>}
             {actionError && <p className="studio-error" role="alert">{actionError}</p>}

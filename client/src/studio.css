@@ -126,3 +126,15 @@
 .journal-history { list-style: none; padding: 0; margin: 0; }
 .journal-history li { display: grid; grid-template-columns: 1fr 1.25fr 1.5fr; gap: .75rem; padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 @media (max-width: 700px) { .journal-history li { grid-template-columns: 1fr; gap: .25rem; } }
+.material-list { list-style: none; margin: 1rem 0; padding: 0; }
+.material-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+.material-list p { margin: .2rem 0 0; color: #466275; }
+.material-editor { max-width: 54rem; }
+.material-editor label { display: grid; gap: .25rem; font-size: .9rem; }
+.material-editor textarea, .material-editor select { padding: .55rem .7rem; border: 1px solid #91aabd; border-radius: .4rem; color: var(--ink); }
+.material-editor textarea { width: 100%; resize: vertical; }
+.material-editor fieldset { display: grid; gap: .55rem; min-width: 0; border: 1px solid var(--line); border-radius: .4rem; padding: .85rem; margin: 0 0 1rem; }
+.material-editor legend { font-weight: 650; }
+.material-editor form { margin-bottom: 1rem; }
+.material-add { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin: 1rem 0; }
+.lesson-text, .lesson-practice p { white-space: pre-wrap; overflow-wrap: anywhere; }
