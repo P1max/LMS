@@ -1,0 +1,109 @@
+import React, { useState } from 'react';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { getApiError, login, register } from './api.js';
+import CourseManagement from './features/management/CourseManagement.jsx';
+import CourseChat from './CourseChat.jsx';
+import Catalog from './features/learning/Catalog.jsx';
+import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
+import './studio.css';
+
+function readAccount() {
+  try {
+    const token = localStorage.getItem('token');
+    const account = JSON.parse(localStorage.getItem('lms-user'));
+    const expiry = token && JSON.parse(atob(token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).exp;
+    return expiry > Date.now() / 1000 ? account : null;
+  } catch {
+    return null;
+  }
+}
+
+function AccessForm({ kind, onAccess }) {
+  const registering = kind === 'register';
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const next = location.state?.next || '/';
+
+  async function submit(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const credentials = { email: fields.get('email'), password: fields.get('password') };
+    setBusy(true);
+    setError('');
+    try {
+      if (registering) await register(credentials);
+      onAccess(await login(credentials));
+      navigate(next, { replace: true });
+    } catch (requestError) {
+      setError(getApiError(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="studio-container">
+      <section className="access-panel">
+        <h1>{registering ? 'Создать аккаунт' : 'Вход в Семестр'}</h1>
+        <form onSubmit={submit}>
+          <label>Электронная почта<input name="email" autoComplete="email" type="email" maxLength={254} required /></label>
+          <label>Пароль<input name="password" autoComplete={registering ? 'new-password' : 'current-password'} type="password" minLength={registering ? 8 : undefined} maxLength={72} required /></label>
+          {error && <p className="studio-error" role="alert">{error}</p>}
+          <button className="studio-primary" disabled={busy}>{registering ? 'Создать аккаунт' : 'Войти'}</button>
+        </form>
+        <p><Link to={registering ? '/login' : '/register'} state={location.state}>{registering ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт студента'}</Link></p>
+      </section>
+    </main>
+  );
+}
+
+function CourseRoute({ account }) {
+  const { courseId, lessonId } = useParams();
+  return <CourseWorkspace key={`${courseId}:${account?.id ?? 'guest'}`} courseId={courseId} lessonId={lessonId} account={account} />;
+}
+
+export default function Studio() {
+  const [account, setAccount] = useState(readAccount);
+  const navigate = useNavigate();
+
+  function acceptAccess({ token, user }) {
+    localStorage.setItem('token', token);
+    localStorage.setItem('lms-user', JSON.stringify(user));
+    setAccount(user);
+  }
+
+  function logout() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('lms-user');
+    setAccount(null);
+    navigate('/');
+  }
+
+  return (
+    <div className="studio">
+      <header className="studio-top">
+        <Link className="studio-brand" to="/">Семестр</Link>
+        <nav aria-label="Главное меню">
+          <NavLink end to="/">Каталог</NavLink>
+          <NavLink to="/discussions">Обсуждения</NavLink>
+          {account?.role === 'admin' && <NavLink to="/manage">Курсы и настройки</NavLink>}
+        </nav>
+        <div className="studio-account">{account ? (
+          <><span title={account.email}>{account.email}</span><button onClick={logout}>Выйти</button></>
+        ) : <Link to="/login">Войти</Link>}</div>
+      </header>
+      <Routes>
+        <Route path="/" element={<Catalog account={account} />} />
+        <Route path="/courses/:courseId" element={<CourseRoute account={account} />} />
+        <Route path="/courses/:courseId/lessons/:lessonId" element={<CourseRoute account={account} />} />
+        <Route path="/login" element={<AccessForm key="login" kind="login" onAccess={acceptAccess} />} />
+        <Route path="/register" element={<AccessForm key="register" kind="register" onAccess={acceptAccess} />} />
+        <Route path="/discussions" element={<main className="studio-container"><h1>Обсуждения</h1><CourseChat /></main>} />
+        <Route path="/manage" element={account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
+        <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/">Перейти в каталог</Link></main>} />
+      </Routes>
+    </div>
+  );
+}

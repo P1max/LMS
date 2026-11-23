@@ -10,10 +10,13 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const { sequelize } = require('./models');
 const { connectMongo, isMongoConnected } = require('./mongo/db');
 const { attachChat } = require('./realtime/chat');
+const { attachLearningUpdates } = require('./realtime/learning');
 
 const app = express();
 const server = http.createServer(app);
-attachChat(server);
+const io = attachChat(server);
+const updates = attachLearningUpdates(io);
+app.locals.notifyProgress = (courseId) => updates.emit('progress:changed', { courseId });
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());

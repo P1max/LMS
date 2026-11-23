@@ -1,0 +1,137 @@
+import React, { useEffect, useState } from 'react';
+import { io } from 'socket.io-client';
+import { Link } from 'react-router-dom';
+import { getApiError, putLearningData } from '../../api.js';
+import { useLearningData } from './useLearningData.js';
+
+function LessonMaterial({ blocks }) {
+  return blocks.map((block, index) => {
+    if (block.kind === 'code') return <pre key={index}><code>{block.text}</code></pre>;
+    if (block.kind === 'practice') return <aside className="lesson-practice" key={index}><h3>Попробуйте сами</h3><p>{block.text}</p></aside>;
+    return <p className="lesson-text" key={index}>{block.text}</p>;
+  });
+}
+
+function GroupInsights({ courseId, base, account }) {
+  const [revision, setRevision] = useState(0);
+  const [live, setLive] = useState(false);
+  const { data, loading, error } = useLearningData(`${base}/insights`, revision, account.id);
+
+  useEffect(() => {
+    const serverUrl = new URL(import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000', window.location.origin);
+    const socket = io(`${serverUrl.origin}/learning-updates`, { auth: { token: localStorage.getItem('token') } });
+    function refresh() { setRevision((current) => current + 1); }
+    function onConnect() { setLive(true); refresh(); }
+    function onDisconnect() { setLive(false); }
+    function onProgress(event) { if (String(event.courseId) === courseId) refresh(); }
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('progress:changed', onProgress);
+    return () => { socket.removeAllListeners(); socket.disconnect(); };
+  }, [courseId]);
+  return (
+    <section className="lesson-content" aria-label="Прогресс группы">
+      <div className="insights-heading">
+        <h2>Прогресс группы</h2>
+        {live ? <span>Обновляется в реальном времени</span> : (
+          <button className="studio-outline" onClick={() => setRevision((current) => current + 1)}>Обновить</button>
+        )}
+      </div>
+      <p>Сколько записавшихся студентов отметили каждое занятие пройденным.</p>
+      {loading && !data && <p role="status">Считаем результаты…</p>}
+      {error && <p role="alert">{error}</p>}
+      {data?.length === 0 && <p>В курсе пока нет занятий.</p>}
+      {!!data?.length && !data[0].enrolled && <p>На курс ещё никто не записался.</p>}
+      {!!data?.[0]?.enrolled && <ul className="group-progress">{data.map((row) => (
+        <li key={row.id}>
+          <label htmlFor={`group-${row.id}`}>{row.title}</label>
+          <span>{row.completed} из {row.enrolled}</span>
+          <progress id={`group-${row.id}`} value={row.completed} max={row.enrolled} />
+        </li>
+      ))}</ul>}
+    </section>
+  );
+}
+
+export default function CourseWorkspace({ courseId, lessonId, account }) {
+  const base = `/courses/${courseId}`;
+  const [revision, setRevision] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const courseRequest = useLearningData(base);
+  const progressRequest = useLearningData(account?.role === 'student' ? `${base}/progress` : null, revision, account?.id);
+  const { course, lessons = [] } = courseRequest.data ?? {};
+  const selected = lessonId ? lessons.find(({ id }) => String(id) === lessonId) : lessons[0];
+  const isEnrolled = progressRequest.data?.enrolled;
+  const materialPath = isEnrolled && selected ? `${base}/lessons/${selected.id}` : null;
+  const material = useLearningData(materialPath, 0, account?.id);
+  const completedIds = progressRequest.data?.completedIds ?? [];
+  const completed = completedIds.includes(selected?.id);
+
+  async function mutate(path) {
+    setPending(true);
+    setActionError('');
+    try {
+      await putLearningData(path);
+      setRevision((current) => current + 1);
+    } catch (error) {
+      setActionError(getApiError(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!course) return <main className="studio-container"><Link to="/">Каталог</Link><p role={courseRequest.error ? 'alert' : 'status'}>{courseRequest.error || 'Загружаем программу…'}</p></main>;
+
+  return (
+    <main className="studio-container workspace">
+      <Link className="back-to-catalog" to="/">Каталог курсов</Link>
+      <header className="workspace-heading">
+        <h1>{course.title}</h1>
+        <p>{course.teacher} / {course.durationHours} ч.</p>
+      </header>
+      <div className="workspace-grid">
+        <aside className="syllabus">
+          <h2>Программа курса</h2>
+          {isEnrolled && <div className="personal-progress">
+            <label htmlFor="personal-progress">Пройдено {completedIds.length} из {lessons.length}</label>
+            <progress id="personal-progress" value={completedIds.length} max={lessons.length || 1} />
+          </div>}
+          <ol>{lessons.map((lesson) => (
+            <li key={lesson.id}>
+              <Link to={`${base}/lessons/${lesson.id}`} aria-current={selected?.id === lesson.id ? 'page' : undefined}>
+                <span className="lesson-position" aria-label={completedIds.includes(lesson.id) ? 'Пройдено' : undefined}>{completedIds.includes(lesson.id) ? '✓' : lesson.position}</span>
+                <span>{lesson.title}</span>
+              </Link>
+            </li>
+          ))}</ol>
+          {!lessons.length && <p>Занятия ещё готовятся.</p>}
+        </aside>
+        {account?.role === 'admin' ? <GroupInsights courseId={courseId} base={base} account={account} /> : (
+          <article className="lesson-content">
+            <h2>{selected?.title || (lessonId ? 'Занятие не найдено' : 'О курсе')}</h2>
+            {progressRequest.loading && <p role="status">Загружаем прогресс…</p>}
+            {progressRequest.error && <p role="alert">{progressRequest.error}</p>}
+            {actionError && <p className="studio-error" role="alert">{actionError}</p>}
+            {!isEnrolled && <p>{course.description}</p>}
+            {!account && <Link className="studio-primary" to="/login" state={{ next: base }}>Войти, чтобы записаться</Link>}
+            {account && progressRequest.data && !isEnrolled && lessons.length > 0 && (
+              <button className="studio-primary" disabled={pending || progressRequest.loading} onClick={() => mutate(`${base}/enrollment`)}>Записаться на курс</button>
+            )}
+            {material.loading && <p role="status">Загружаем материал…</p>}
+            {material.error && <p role="alert">{material.error}</p>}
+            {material.data && <>
+              <LessonMaterial blocks={material.data.blocks} />
+              <footer className="lesson-actions">
+                {completed ? <p role="status">✓ Занятие пройдено</p> : (
+                  <button className="studio-primary" disabled={pending || progressRequest.loading} onClick={() => mutate(`${materialPath}/completion`)}>Отметить пройденным</button>
+                )}
+                {lessons[lessons.indexOf(selected) + 1] && <Link className="studio-outline" to={`${base}/lessons/${lessons[lessons.indexOf(selected) + 1].id}`}>Следующее занятие</Link>}
+              </footer>
+            </>}
+          </article>
+        )}
+      </div>
+    </main>
+  );
+}

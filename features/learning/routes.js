@@ -44,6 +44,7 @@ router.put('/courses/:courseId/enrollment', authenticate, async (req, res) => {
     return res.status(409).json({ error: 'Программа курса ещё готовится' });
   }
   const [, created] = await Enrollment.findOrCreate({ where: { courseId: req.course.id, userId: req.user.id } });
+  if (created) req.app.locals.notifyProgress(req.course.id);
   return res.status(created ? 201 : 200).json({ data: { enrolled: true } });
 });
 
@@ -73,7 +74,8 @@ router.put('/courses/:courseId/lessons/:lessonId/completion', authenticate, requ
   if (!(await LessonMaterial.exists({ _id: req.lesson.materialKey }))) {
     return res.status(404).json({ error: 'Материал занятия ещё не опубликован' });
   }
-  await LessonCompletion.findOrCreate({ where: { enrollmentId: req.enrollment.id, lessonId: req.lesson.id } });
+  const [, created] = await LessonCompletion.findOrCreate({ where: { enrollmentId: req.enrollment.id, lessonId: req.lesson.id } });
+  if (created) req.app.locals.notifyProgress(req.course.id);
   return res.json({ data: { completed: true } });
 });
 

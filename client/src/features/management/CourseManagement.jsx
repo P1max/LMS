@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import CourseChat from './CourseChat.jsx';
 import {
   addCourse,
   fetchCourses,
   getApiError,
-  login,
   removeCourse,
   updateCourse,
-} from './api.js';
+} from '../../api.js';
 
 const emptyForm = {
   title: '',
@@ -18,7 +16,7 @@ const emptyForm = {
   startDate: '',
 };
 
-function App() {
+function CourseManagement() {
   const [courses, setCourses] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
@@ -31,14 +29,6 @@ function App() {
   const [error, setError] = useState('');
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
-  const [authForm, setAuthForm] = useState({ email: '', password: '' });
-  const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('lms-user');
-    return savedUser ? JSON.parse(savedUser) : null;
-  });
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState('');
-
   useEffect(() => {
     const timerId = setTimeout(() => {
       setDebouncedSearch(search.trim());
@@ -198,76 +188,9 @@ function App() {
     });
   }
 
-  async function handleLogin(event) {
-    event.preventDefault();
-    setAuthLoading(true);
-    setAuthError('');
-
-    try {
-      const response = await login(authForm);
-      localStorage.setItem('token', response.token);
-      localStorage.setItem('lms-user', JSON.stringify(response.user));
-      setUser(response.user);
-      setAuthForm({ email: '', password: '' });
-    } catch (requestError) {
-      setAuthError(getApiError(requestError));
-    } finally {
-      setAuthLoading(false);
-    }
-  }
-
-  function logout() {
-    localStorage.removeItem('token');
-    localStorage.removeItem('lms-user');
-    setUser(null);
-  }
-
   return (
     <main className="page">
-      <header className="page-header">
-        <div>
-          <p className="eyebrow">Learning management system</p>
-          <h1>Курсы LMS</h1>
-        </div>
-        {user ? (
-          <div className="user-panel">
-            <span>{user.email}</span>
-            <button className="secondary" onClick={logout}>Выйти</button>
-          </div>
-        ) : (
-          <span className="course-count">Гость</span>
-        )}
-      </header>
-
-      {!user && (
-        <section className="card">
-          <h2>Вход в систему</h2>
-          <form className="login-form" onSubmit={handleLogin}>
-            <input
-              type="email"
-              placeholder="Email"
-              value={authForm.email}
-              onChange={(event) =>
-                setAuthForm((current) => ({ ...current, email: event.target.value }))
-              }
-            />
-            <input
-              type="password"
-              placeholder="Пароль"
-              value={authForm.password}
-              onChange={(event) =>
-                setAuthForm((current) => ({ ...current, password: event.target.value }))
-              }
-            />
-            <button type="submit" disabled={authLoading}>
-              {authLoading ? 'Вход...' : 'Войти'}
-            </button>
-          </form>
-          {authError && <p className="error-message">{authError}</p>}
-          <small>Для проверки: admin@lms.local / Admin123!</small>
-        </section>
-      )}
-
+      <header className="page-header"><h1>Управление курсами</h1></header>
       <section className="card">
         <h2>{editingId === null ? 'Добавить курс' : 'Редактировать курс'}</h2>
         <form className="course-form" onSubmit={handleSubmit}>
@@ -415,9 +338,8 @@ function App() {
           </div>
         )}
       </section>
-      <CourseChat />
     </main>
   );
 }
 
-export default App;
+export default CourseManagement;

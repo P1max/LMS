@@ -59,3 +59,17 @@ export async function updateCourse(id, course) {
 export async function removeCourse(id) {
   await api.delete(`/courses/${id}`);
 }
+
+export async function register(credentials) {
+  await api.post('/auth/register', credentials);
+}
+
+export async function getLearningData(path, signal) {
+  const response = await api.get(`/learning${path}`, { signal });
+  return response.data.data;
+}
+
+export async function putLearningData(path) {
+  const response = await api.put(`/learning${path}`);
+  return response.data.data;
+}
