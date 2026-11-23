@@ -109,3 +109,87 @@ test('перенос требует подтверждения и повторн
   expect(records.meeting).toMatchObject({ roomId: data.room.id, durationMinutes: 90, subgroup: 1 });
   await page.screenshot({ path: testInfo.outputPath('schedule-desktop.png') });
 });
+
+test('администратор на телефоне работает с группой, журналом и серией занятий', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, data.credentials.email, data.credentials.password);
+  const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.goto('/academic');
+  const groupSearch = page.getByLabel('Поиск группы');
+  await groupSearch.fill('другой факультет');
+  await expect(page.getByText('Группы не найдены.')).toBeVisible();
+  await groupSearch.fill('ис-21');
+  const group = page.locator('.group-editor > summary').filter({ hasText: 'ИС-21' });
+  await expect(group).toBeVisible();
+  await fits();
+  await page.screenshot({ path: testInfo.outputPath('groups-mobile.png') });
+  await group.click();
+  await expect(page.getByLabel('Название группы')).toHaveValue('ИС-21');
+  await page.getByLabel('Староста').selectOption(String(data.firstStudent.user.id));
+  await page.getByRole('button', { name: 'Сохранить группу' }).click();
+  await expect(page.getByText('Группа обновлена', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Староста')).toHaveValue(String(data.firstStudent.user.id));
+
+  await page.goto('/journal');
+  await expect(page.getByRole('heading', { name: 'Журнал занятий', exact: true })).toBeVisible();
+  await page.getByLabel('Поиск занятия').fill('структуры данных');
+  await expect(page.getByRole('link', { name: 'Открыть журнал', exact: true })).toHaveCount(1);
+  await fits();
+  await page.screenshot({ path: testInfo.outputPath('journal-mobile.png') });
+  await page.getByRole('link', { name: 'Открыть журнал', exact: true }).click();
+  await page.getByLabel('Оценка', { exact: true }).fill('8');
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await expect(page.getByText('Отметка сохранена')).toBeVisible();
+  await expect(page.getByText(/Оценка: (9|—) → 8/)).toBeVisible();
+  await fits();
+
+  await page.goto('/planning');
+  await page.getByRole('button', { name: 'Новый семестр' }).click();
+  await page.getByLabel('Название семестра').fill('Весенний семестр');
+  await page.getByLabel('Первый день').fill('2027-04-05');
+  await page.getByLabel('Последний день').fill('2027-05-31');
+  await page.getByRole('button', { name: 'Добавить семестр', exact: true }).click();
+  await expect(page.getByText('Семестр сохранён')).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath('planning-overview-mobile.png') });
+  await page.getByRole('link', { name: 'Новая серия', exact: true }).click();
+  await page.getByLabel('Название серии').fill('Практикум ИС-21');
+  await page.getByLabel('Группа серии').selectOption(String(data.group.id));
+  await page.getByLabel('Тема пары').fill('Практика по алгоритмам');
+  await page.getByLabel('Курс правила').selectOption(String(data.course.id));
+  await page.getByLabel('Аудитория правила').selectOption(String(data.room.id));
+  await page.getByLabel('Начало первой пары').fill('2027-04-05T11:00');
+  await page.getByLabel('Повторять по дату').fill('2027-04-12');
+  await page.getByRole('button', { name: 'Проверить даты' }).click();
+  const preview = page.getByRole('region', { name: 'Даты серии' });
+  await expect(preview.getByText('Добавится 2')).toBeVisible();
+  await fits();
+  await preview.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('planning-mobile.png') });
+  await preview.getByRole('button', { name: 'Сохранить серию' }).click();
+  await expect(page.getByText('Сохранено пар: 2')).toBeVisible();
+  await page.getByRole('link', { name: 'Сохранённые серии' }).click();
+  await expect(page.getByText('Практикум ИС-21')).toBeVisible();
+});
+
+test('основные разделы помещаются на экране шириной 320 пикселей', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await login(page, data.credentials.email, data.credentials.password);
+  for (const [path, title] of [
+    ['/catalog', 'Каталог курсов'],
+    ['/courses/' + data.course.id, 'Алгоритмы'],
+    ['/materials', 'Материалы групп'],
+    ['/discussions', 'Обсуждения'],
+    ['/facilities', 'Аудитории'],
+    ['/manage', 'Управление курсами'],
+    ['/profile', 'Мой профиль'],
+    ['/academic', 'Группы и доступ'],
+    ['/journal', 'Журнал занятий'],
+    ['/planning', 'Планирование семестра'],
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true);
+  }
+});

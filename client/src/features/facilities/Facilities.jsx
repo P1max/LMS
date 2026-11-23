@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PageBanner from '../../components/PageBanner.jsx';
 import { Link } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
 import { useResource } from '../../useResource.js';
@@ -146,7 +147,7 @@ export default function Facilities({ account }) {
   }
 
   return <main className="studio-container">
-    <header className="workspace-heading"><h1>Аудитории</h1></header>
+    <PageBanner title="Аудитории" />
     <div className="facilities-actions">
       <button className="studio-primary" onClick={() => setEditor({ type: 'building' })}>Добавить корпус</button>
       <button className="studio-outline" disabled={!buildings.some((item) => !item.legacy)}

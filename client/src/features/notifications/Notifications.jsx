@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import PageBanner from '../../components/PageBanner.jsx';
 import { Link, NavLink } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
 import { useResource } from '../../useResource.js';
@@ -58,7 +59,7 @@ export function Notifications() {
   }
 
   return <main className="studio-container">
-    <header className="workspace-heading"><h1>Уведомления</h1><p>Изменения в расписании и журнале.</p></header>
+    <PageBanner title="Уведомления" description="Изменения в расписании и журнале." />
     {loading && !data && <p role="status">Загружаем уведомления…</p>}
     {(error || saveError) && <p className="studio-error" role="alert">{error || saveError}</p>}
     {data?.items.length === 0 && <p>Уведомлений пока нет.</p>}

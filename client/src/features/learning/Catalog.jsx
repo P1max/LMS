@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PageBanner from '../../components/PageBanner.jsx';
 import { Link } from 'react-router-dom';
 import { useResource } from '../../useResource.js';
 
@@ -10,16 +11,12 @@ export default function Catalog({ account }) {
 
   return (
     <main className="studio-container catalog">
-      <div className="catalog-intro">
-        <h1>Каталог курсов</h1>
-        <p>Выберите курс, откройте программу и начните с любого занятия.</p>
-      </div>
+      <PageBanner title="Каталог курсов" description="Выберите курс и откройте его программу.">
+        <a href="/catalog/print">Версия для печати</a>
+      </PageBanner>
       <section className="catalog-list" aria-label="Опубликованные курсы">
         <div className="catalog-tools">
-          <div>
-            <h2>Опубликованные курсы</h2>
-            <a href="/catalog/print">Версия для печати</a>
-          </div>
+          <h2>Опубликованные курсы</h2>
           <input type="search" maxLength={120} aria-label="Поиск курсов" placeholder="Название или преподаватель" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
         {loading && <p role="status">Загружаем каталог…</p>}

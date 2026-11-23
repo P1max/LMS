@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PageBanner from '../../components/PageBanner.jsx';
 import { io } from 'socket.io-client';
 import { Link } from 'react-router-dom';
 import { getApiError, putLearningData } from '../../api.js';
@@ -82,10 +83,7 @@ export default function CourseWorkspace({ courseId, lessonId, account }) {
   return (
     <main className="studio-container workspace">
       <Link className="back-to-catalog" to="/catalog">Каталог курсов</Link>
-      <header className="workspace-heading">
-        <h1>{course.title}</h1>
-        <p>{course.teacher} / {course.durationHours} ч.</p>
-      </header>
+      <PageBanner title={course.title} description={`${course.teacher} · ${course.durationHours} ч.`} />
       <div className="workspace-grid">
         <aside className="syllabus">
           <h2>Программа курса</h2>

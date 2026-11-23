@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import PageBanner from '../../components/PageBanner.jsx';
 import { getApiError, getData, saveData } from '../../api.js';
 import { campusInputDate } from '../facilities/time.js';
 import ScheduleAudit from './ScheduleAudit.jsx';
@@ -20,10 +21,9 @@ export function Schedule({ account }) {
   const meetingId = params.get('meeting');
   const meetings = meetingId ? data?.filter(({ id }) => String(id) === meetingId) : data;
   return <main className="studio-container">
-    <header className="student-panel-heading schedule-heading">
-      <h1>Моё расписание</h1>
-      <div className="meeting-actions"><Link className="studio-outline" to="/schedule/week">Недельная сетка</Link><ScheduleExport /></div>
-    </header>
+    <PageBanner title="Моё расписание">
+      <Link to="/schedule/week">Недельная сетка</Link><ScheduleExport />
+    </PageBanner>
     <p>{account.groupName ? `Группа ${account.groupName}${account.subgroup ? ` · подгруппа ${account.subgroup}` : ''}. Посещаемость и оценки отображаются рядом с занятиями.` : 'Расписание учебных занятий и ваши отметки.'}</p>
     {loading && <p role="status">Загружаем расписание…</p>}
     {error && <p role="alert">{error}</p>}
@@ -36,7 +36,7 @@ export function Schedule({ account }) {
 
 function MeetingList({ meetings, journal = false, editable = false, onEdit }) {
   return <ul className="meeting-list">{meetings.map((meeting) => (
-    <li key={meeting.id}>
+    <li key={meeting.id} data-cancelled={Boolean(meeting.cancelledAt)}>
       <div><time dateTime={meeting.startsAt}>{showDate(meeting.startsAt)}</time>
         {meeting.cancelledAt && <p className="meeting-cancelled">Отменено</p>}</div>
       <div><h3>{meeting.title}</h3><p>{meeting.courseTitle}{meeting.groupName && ` / ${meeting.groupName}`}{meeting.subgroup && ` · подгруппа ${meeting.subgroup}`}</p>
@@ -108,7 +108,7 @@ function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefi
   }
 
   const current = editing && meetings.find(({ id }) => id === editing.id);
-  return <section id="meeting-editor" className="meeting-editor" aria-label={editing ? 'Редактирование занятия' : 'Добавление занятия'}>
+  return <section id="meeting-editor" tabIndex={-1} className="meeting-editor" aria-label={editing ? 'Редактирование занятия' : 'Добавление занятия'}>
     <h2>{editing ? 'Редактирование занятия' : 'Добавить занятие'}</h2>
     {editing && <p>{editing.courseTitle}{editing.groupName && ` / ${editing.groupName}`}</p>}
     {!editing && !groups.assignments.length && <p>Сначала назначьте преподавателя группе на странице <Link to="/academic">«Группы и доступ»</Link>.</p>}
@@ -161,6 +161,7 @@ export function Journal({ account }) {
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
   const [params] = useSearchParams();
   const roomParam = params.get('roomId');
   const slotParam = params.get('at') || '';
@@ -176,31 +177,55 @@ export function Journal({ account }) {
   };
   const meetings = useResource('/journal/meetings', revision, account.id);
   const rows = meetings.data || [];
-  const visible = filter === 'all' ? rows : rows.filter(({ groupId }) => String(groupId) === filter);
+  const query = search.trim().toLocaleLowerCase('ru');
+  const visible = rows.filter((meeting) =>
+    (filter === 'all' || String(meeting.groupId) === filter) &&
+    (!query || [meeting.title, meeting.courseTitle, meeting.groupName, meeting.room].some((value) => value?.toLocaleLowerCase('ru').includes(query))));
   const filters = new Map(rows.map(({ groupId, groupName }) => [String(groupId), groupName || 'Без группы']));
   const error = groups.error || courses.error || facilities.error || meetings.error;
-  return <main className="studio-container">
-    <header className="planning-heading"><h1>Журнал занятий</h1>
-      {admin && <Link className="studio-primary" to="/planning">Планирование семестра</Link>}
-    </header>
-    {!admin && <p>{account.role === 'teacher' ? 'Занятия назначенных групп и курсов.' : 'Посещаемость вашей группы. Можно отметить отсутствие «Н».'}</p>}
-    {admin && groups.data && <ScheduleExcel accountId={account.id} groups={groups.data.groups} onSaved={() => setRevision((current) => current + 1)} />}
-    {admin && facilities.data && <ScheduleAudit accountId={account.id} zone={facilities.data.zone} revision={revision} onEdit={async (id) => {
-      const meeting = await getData(`/journal/meetings/${id}`);
-      setEditing(meeting);
-      requestAnimationFrame(() => document.getElementById('meeting-editor')?.scrollIntoView({ block: 'start' }));
-    }} />}
-    {admin && groups.data && courses.data && facilities.data && <MeetingEditor key={editing?.id || `new:${params}`} prefill={prefill} editing={editing} onEdit={setEditing}
-      groups={groups.data} meetings={rows} courses={courses.data} facilities={facilities.data} accountId={account.id} onSaved={() => setRevision((current) => current + 1)} />}
-    {error && <p role="alert">{error}</p>}
+  const editorReady = Boolean(admin && groups.data && courses.data && facilities.data);
+  useEffect(() => {
+    if (editorReady && prefill.roomId && prefill.at) document.getElementById('meeting-editor')?.scrollIntoView({ block: 'start' });
+  }, [editorReady, prefill.roomId, prefill.at]);
+  function editMeeting(meeting) {
+    setEditing(meeting);
+    requestAnimationFrame(() => {
+      const editor = document.getElementById('meeting-editor');
+      editor?.focus({ preventScroll: true });
+      editor?.scrollIntoView({ block: 'start' });
+    });
+  }
+  return <main className="studio-container journal-page">
+    <PageBanner title="Журнал занятий" description={admin ? 'Расписание, оценки и посещаемость' :
+      account.role === 'teacher' ? 'Журнал ваших групп и курсов' : 'Посещаемость вашей группы'}>
+      <Link to="/schedule/week">Недельная сетка</Link>
+      {admin && <Link to="/planning">Планирование семестра</Link>}
+    </PageBanner>
+    {error && <p className="studio-error" role="alert">{error}</p>}
     {meetings.loading && !meetings.data && <p role="status">Загружаем занятия…</p>}
-    <div className="catalog-tools"><h2>Занятия в расписании</h2>
-      {filters.size > 1 && <label>Группа <select value={filter} onChange={(event) => setFilter(event.target.value)}>
-        <option value="all">Все группы</option>{[...filters].map(([id, name]) => <option value={id} key={id}>{name}</option>)}
-      </select></label>}
-    </div>
-    {meetings.data && !visible.length && <p>В этой группе пока нет занятий.</p>}
-    {!!visible.length && <MeetingList meetings={visible} journal editable={admin} onEdit={setEditing} />}
+    <section className="admin-surface" aria-labelledby="journal-meetings-heading">
+      <div className="section-heading"><h2 id="journal-meetings-heading">Занятия в расписании</h2>
+        {editorReady && <div className="meeting-actions">
+          <a href="#meeting-editor" className="studio-outline" onClick={() => setEditing(null)}>Добавить занятие</a>
+          <a href="#journal-tools">Excel и проверка</a>
+        </div>}
+      </div>
+      <div className="journal-filters">
+        <label>Поиск занятия<input type="search" placeholder="Тема, курс или аудитория…" maxLength={120} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        {filters.size > 1 && <label>Группа <select aria-label="Группа" value={filter} onChange={(event) => setFilter(event.target.value)}>
+          <option value="all">Все группы</option>{[...filters].map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+        </select></label>}
+      </div>
+      {meetings.data && !visible.length && <p>{query ? 'Занятия по этому запросу не найдены.' : 'В этой группе пока нет занятий.'}</p>}
+      {!!visible.length && <MeetingList meetings={visible} journal editable={admin} onEdit={editMeeting} />}
+    </section>
+    {editorReady && <MeetingEditor key={editing?.id || `new:${params}`} prefill={prefill} editing={editing} onEdit={setEditing}
+      groups={groups.data} meetings={rows} courses={courses.data} facilities={facilities.data} accountId={account.id} onSaved={() => setRevision((current) => current + 1)} />}
+    {admin && <section id="journal-tools" aria-label="Инструменты расписания">
+      {groups.data && <ScheduleExcel accountId={account.id} groups={groups.data.groups} onSaved={() => setRevision((current) => current + 1)} />}
+      {facilities.data && <ScheduleAudit accountId={account.id} zone={facilities.data.zone} revision={revision}
+        onEdit={async (id) => editMeeting(await getData(`/journal/meetings/${id}`))} />}
+    </section>}
   </main>;
 }
 
@@ -263,12 +288,12 @@ export function MeetingJournal({ account }) {
   const base = `/journal/meetings/${meetingId}`;
   const response = useResource(`${base}/records`, 0, account.id);
   const { meeting, permission, records } = response.data ?? {};
-  return <main className="studio-container">
-    <Link to="/journal">Все занятия</Link>
-    <header className="workspace-heading"><h1>{meeting?.title || 'Журнал занятия'}</h1>
-      {meeting && <p>{showDate(meeting.startsAt)} / {meeting.room}{meeting.groupName && ` / ${meeting.groupName}`}</p>}
-      {meeting?.cancelledAt && <p className="meeting-cancelled">Занятие отменено</p>}
-    </header>
+  return <main className="studio-container journal-page">
+    <PageBanner title={meeting?.title || 'Журнал занятия'} description={meeting &&
+      [showDate(meeting.startsAt), meeting.room, meeting.groupName, meeting.subgroup && `Подгруппа ${meeting.subgroup}`].filter(Boolean).join(' · ')}>
+      <Link to="/journal">Все занятия</Link>
+    </PageBanner>
+    {meeting?.cancelledAt && <p className="meeting-cancelled">Занятие отменено</p>}
     {response.loading && <p role="status">Загружаем список студентов…</p>}
     {response.error && <p role="alert">{response.error}</p>}
     {records?.length === 0 && <p>В журнале пока нет студентов.</p>}

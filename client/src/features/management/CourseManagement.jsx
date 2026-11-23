@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PageBanner from '../../components/PageBanner.jsx';
 import {
   addCourse,
   fetchCourses,
@@ -187,7 +188,7 @@ function CourseManagement() {
 
   return (
     <main className="studio-container course-management">
-      <header className="page-header"><h1>Управление курсами</h1></header>
+      <PageBanner title="Управление курсами" />
       <section className="card">
         <h2>{editingId === null ? 'Добавить курс' : 'Редактировать курс'}</h2>
         <form className="course-form" onSubmit={handleSubmit}>

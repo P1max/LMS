@@ -1,4 +1,5 @@
 import React, { useEffect, useReducer, useState } from 'react';
+import PageBanner from '../../components/PageBanner.jsx';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
 import { useResource } from '../../useResource.js';
@@ -11,7 +12,7 @@ const apiPath = (groupId, courseId) => `${startPath(groupId, courseId)}/lessons`
 export function Materials({ account }) {
   const { data, error, loading } = useResource('/materials/assignments', 0, account.id);
   return <main className="studio-container">
-    <h1>Материалы групп</h1>
+    <PageBanner title="Материалы групп" />
     <p>Выберите группу и курс, чтобы продолжить работу над программой.</p>
     {loading && <p role="status">Загружаем назначения…</p>}
     {error && <p role="alert">{error}</p>}
@@ -47,8 +48,8 @@ export function MaterialsProgram({ account }) {
 
   return <main className="studio-container">
     <Link to="/materials">Все назначения</Link>
-    <header className="workspace-heading"><h1>{request.data?.assignment.courseTitle || 'Программа группы'}</h1>
-      {request.data && <p>Группа {request.data.assignment.groupName}</p>}</header>
+    <PageBanner title={request.data?.assignment.courseTitle || 'Программа группы'}
+      description={request.data && `Группа ${request.data.assignment.groupName}`} />
     {(request.error || error) && <p className="studio-error" role="alert">{request.error || error}</p>}
     {request.loading && <p role="status">Загружаем программу…</p>}
     {request.data && <>
@@ -126,9 +127,8 @@ function EditForm({ initial, path, programPath, reload }) {
 
   return <>
     <Link to={programPath} onClick={(event) => { if (dirty && !canLeave()) event.preventDefault(); }}>К программе группы</Link>
-    <header className="workspace-heading"><h1>Редактор занятия</h1>
-      <p>{saved.publishedAt ? (saved.publishedRevision === saved.revision ? 'Опубликовано' : 'Есть черновик поверх опубликованной версии') : 'Черновик'}</p>
-    </header>
+    <PageBanner title="Редактор занятия"
+      description={saved.publishedAt ? (saved.publishedRevision === saved.revision ? 'Опубликовано' : 'Есть черновик поверх опубликованной версии') : 'Черновик'} />
     <section className="academic-panel material-editor">
       <form onSubmit={(event) => { event.preventDefault(); write('draft'); }}>
         <label>Название занятия<input value={draft.title} maxLength={120} disabled={busy} required onChange={(event) => dispatch({ type: 'title', title: event.target.value })} /></label>

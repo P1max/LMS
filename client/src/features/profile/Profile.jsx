@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import PageBanner from '../../components/PageBanner.jsx';
 import { getApiError, getAvatar, saveData, uploadAvatar } from '../../api.js';
 
 const roles = { student: 'Студент', teacher: 'Преподаватель', admin: 'Администратор' };
@@ -60,7 +61,7 @@ export default function Profile({ account, avatar, onUpdate, onPasswordChanged }
   }
 
   return <main className="studio-container profile-page">
-    <header className="workspace-heading"><h1>Мой профиль</h1></header>
+    <PageBanner title="Мой профиль" />
     <div className="profile-grid">
       <section className="profile-card profile-summary" aria-label="Учётная запись">
         <Avatar name={account.displayName || account.email} src={avatar} className="profile-avatar-large" />

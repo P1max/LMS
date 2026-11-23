@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import PageBanner from '../../components/PageBanner.jsx';
 import { Link, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { getApiError, getData } from '../../api.js';
@@ -13,8 +14,7 @@ const roomPath = (groupId, courseId) => `/discussions/groups/${groupId}/courses/
 export function Discussions({ account }) {
   const { data, loading, error } = useResource('/discussions/rooms', 0, account.id);
   return <main className="studio-container">
-    <h1>Обсуждения</h1>
-    <p>Выберите курс своей учебной группы.</p>
+    <PageBanner title="Обсуждения" description="Выберите курс своей учебной группы." />
     {loading && <p role="status">Загружаем обсуждения…</p>}
     {error && <p role="alert">{error}</p>}
     {data?.length === 0 && <p>У вашей учётной записи пока нет доступных обсуждений. Группы и курсы назначает администратор.</p>}
@@ -168,7 +168,7 @@ function Room({ account, room }) {
 
   return <main className="studio-container">
     <Link to="/discussions">Все обсуждения</Link>
-    <header className="workspace-heading"><h1>{courseTitle}</h1><p>Обсуждение группы {groupName}</p></header>
+    <PageBanner title={courseTitle} description={`Обсуждение группы ${groupName}`} />
     {account.role !== 'student' && <DiscussionInsights path={`${base}/insights`} revision={insightsRevision} accountId={account.id} />}
     <section className="discussion-panel">
       <div className="discussion-toolbar">

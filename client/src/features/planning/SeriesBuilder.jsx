@@ -92,7 +92,7 @@ function Preview({ report, filter, onFilter, onSave, busy }) {
         <option value="ready">Готовые даты</option><option value="skipped">Пропуски</option>
       </select></label>
     </header>
-    <ul className="excel-summary">{Object.entries(report.summary).map(([key, value]) => <li className={`excel-${key}`} key={key}>{labels[key]} <strong>{value}</strong></li>)}</ul>
+    <ul className="excel-summary">{Object.entries(report.summary).map(([key, value]) => <li className={`excel-${key}`} data-empty={value === 0 || undefined} key={key}>{labels[key]} <strong>{value}</strong></li>)}</ul>
     {blocked && <p className="studio-error">Исправьте пересечения или время. Сохранение серии заблокировано.</p>}
     {!!report.entries.length && <PreviewCalendar entries={report.entries} selected={day}
       onSelect={(value) => { setDay(value); onFilter('all'); }} />}

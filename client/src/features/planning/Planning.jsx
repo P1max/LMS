@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PageBanner from '../../components/PageBanner.jsx';
 import { Link } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
 import { useResource } from '../../useResource.js';
@@ -33,7 +34,7 @@ function CalendarExceptions({ term, entries, onChange }) {
     finally { setBusy(false); }
   }
 
-  return <section className="planning-surface planning-exceptions">
+  return <section id="term-exceptions" className="planning-surface planning-exceptions">
     <h2>Исключения календаря</h2>
     <p className="planning-hint">Праздники и другие отмены пропускаются при создании новых серий. Сохранённые занятия можно отменить в журнале.</p>
     <form className="planning-form" onSubmit={async (event) => {
@@ -71,7 +72,7 @@ function SavedSeries({ term, accountId, revision, onChange }) {
     finally { setBusy(false); }
   }
 
-  return <section className="planning-surface planning-exceptions">
+  return <section id="term-series" className="planning-surface planning-exceptions">
     <h2>Сохранённые серии</h2>
     {loading && !data && <p role="status">Загружаем серии…</p>}
     {(error || result?.error) && <p role="alert" className="studio-error">{error || result.error}</p>}
@@ -110,14 +111,23 @@ export default function Planning({ account }) {
     finally { setBusy(false); }
   }
 
-  return <main className="studio-container">
-    <Link to="/journal">Журнал занятий</Link>
-    <header className="planning-heading"><h1>Планирование семестра</h1>
-      <button className="studio-primary" disabled={busy} onClick={() => { setEditor('new'); setResult(null); }}>Новый семестр</button>
-    </header>
+  return <main className="studio-container planning-page">
+    <PageBanner title="Планирование семестра" description="Учебный календарь и повторяющиеся занятия">
+      <Link to="/journal">Журнал занятий</Link>
+      {planning.data && <button type="button" disabled={busy} onClick={() => {
+        setEditor('new');
+        setResult(null);
+        document.getElementById('term-calendar')?.scrollIntoView({ block: 'start' });
+      }}>Новый семестр</button>}
+    </PageBanner>
+    {term && <nav className="page-shortcuts" aria-label="Разделы планирования">
+      <a href="#term-calendar">Календарь</a>
+      {groups.data && facilities.data && courses.data && <a href="#term-builder">Новая серия</a>}
+      <a href="#term-exceptions">Праздники</a>
+      <a href="#term-series">Сохранённые серии</a>
+    </nav>}
     <div className="planning-grid">
-      <aside className="planning-side">
-        {planning.data && <section className="planning-surface">
+      {planning.data && <section id="term-calendar" className="planning-surface">
           <h2>Учебный календарь</h2>
           {term ? <>
             <label>Выбранный семестр<select value={term.id} onChange={(event) => { setTermId(Number(event.target.value)); setEditor(null); }}>
@@ -130,18 +140,17 @@ export default function Planning({ account }) {
           {result?.error && <p role="alert" className="studio-error">{result.error}</p>}
           {result?.message && <p role="status">{result.message}</p>}
         </section>}
-        {term && planning.data && <>
-          <CalendarExceptions key={`exceptions:${term.id}`} term={term} entries={planning.data.exceptions.filter(({ termId: id }) => id === term.id)} onChange={refresh} />
-          <SavedSeries key={`series:${term.id}`} term={term} accountId={account.id} revision={revision} onChange={refresh} />
-        </>}
-      </aside>
-      <div>
+      <div className="planning-builder-region" id="term-builder">
         {(planning.error || groups.error || facilities.error || courses.error) &&
           <p role="alert" className="studio-error">{planning.error || groups.error || facilities.error || courses.error}</p>}
         {planning.loading && !planning.data && <p role="status">Загружаем календарь…</p>}
         {term && groups.data && facilities.data && courses.data && <SeriesBuilder key={term.id}
           term={term} groups={groups.data} catalogue={facilities.data} courses={courses.data} zone={planning.data.zone} onSaved={refresh} />}
       </div>
+      {term && planning.data && <aside className="planning-side">
+        <CalendarExceptions key={`exceptions:${term.id}`} term={term} entries={planning.data.exceptions.filter(({ termId: id }) => id === term.id)} onChange={refresh} />
+        <SavedSeries key={`series:${term.id}`} term={term} accountId={account.id} revision={revision} onChange={refresh} />
+      </aside>}
     </div>
   </main>;
 }
