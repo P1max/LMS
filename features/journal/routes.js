@@ -1,12 +1,16 @@
+const { createHmac, timingSafeEqual } = require('node:crypto');
+const { DateTime } = require('luxon');
 const express = require('express');
 const { authenticate } = require('../../middleware/auth');
-const { validId, fail, rows, academicWrite } = require('../academic/store');
-const { requireRoom, roomLabel } = require('../facilities/store');
-const { meetingFields, checkConflict, createMeetings } = require('./meetingStore');
+const { validId, fail, rows, academicWrite, asAdmin } = require('../academic/store');
+const { requireRoom, roomLabel, meetingEnd } = require('../facilities/store');
+const { meetingFields, checkConflict, createMeetings, storedOverlaps, conflictMessage } = require('./meetingStore');
 const { notifyJournal, notifySchedule } = require('../notifications/store');
 
 const { studentSchedulePredicate, dashboardForStudent, calendarForStudent } = require('./studentSchedule');
 const { scheduleCalendar } = require('./calendar');
+const { scheduleZone, parseScheduleInstant } = require('./scheduleTime');
+const { calendarDate } = require('./planning/calendar');
 
 const router = express.Router();
 const attendanceValues = ['present', 'absent', 'late', 'excused'];
@@ -14,7 +18,8 @@ const meetingsQuery = `
   SELECT meeting.id, meeting."courseId", meeting."groupId", meeting.title, meeting."startsAt", meeting."durationMinutes",
     meeting."cancelledAt", meeting.subgroup, meeting."seriesId", meeting."roomId", ${roomLabel('room', 'building')} AS room,
     course.title AS "courseTitle", academic_group.name AS "groupName", term.name AS "termName",
-    academic_group."leaderId", assignment."teacherId", teacher.email AS "teacherEmail"
+    academic_group."leaderId", assignment."teacherId", teacher.email AS "teacherEmail",
+    COALESCE(NULLIF(teacher."displayName", ''), teacher.email) AS "teacherName"
   FROM "ClassMeetings" meeting JOIN "Courses" course ON course.id = meeting."courseId"
   JOIN "CampusRooms" room ON room.id = meeting."roomId"
   JOIN "CampusBuildings" building ON building.id = room."buildingId"
@@ -38,6 +43,28 @@ router.get('/schedule', async (req, res) => {
     ORDER BY visible."startsAt", visible.id
   `, { userId: req.user.id, groupId: req.user.groupId, subgroup: req.user.subgroup });
   return res.json({ data: schedule });
+});
+
+router.get('/schedule/week', async (req, res) => {
+  const day = req.query.week === undefined ? DateTime.now().setZone(scheduleZone) : calendarDate(req.query.week);
+  if (day.year < 1900 || day.year > 9998) fail(400, 'Выберите дату с 1900 по 9998 год');
+  const week = day.startOf('week');
+  const next = week.plus({ weeks: 1 });
+  const { id: userId, role, groupId, subgroup } = req.user;
+  const meetings = await rows(`
+    SELECT visible.id, visible.title, visible."courseTitle", visible."startsAt", visible."durationMinutes",
+      visible."cancelledAt", visible."groupId", visible."groupName", visible.subgroup,
+      visible."teacherId", visible."teacherName", visible."roomId", visible.room
+    FROM (${meetingsQuery}) visible
+    WHERE visible."startsAt" > CAST(:from AS timestamptz) - interval '480 minutes'
+      AND visible."startsAt" < :to AND ${meetingEnd('visible')} > :from
+      AND (:role = 'admin' OR (:role = 'teacher' AND visible."teacherId" = :userId)
+        OR (:role = 'student' AND ${studentSchedulePredicate('visible')}))
+    ORDER BY visible."startsAt", visible.id
+  `, { from: week.toISO(), to: next.toISO(), userId, role, groupId, subgroup });
+  res.set('Cache-Control', 'private, no-store').json({ data: {
+    week: week.toISODate(), today: DateTime.now().setZone(scheduleZone).toISODate(), zone: scheduleZone, meetings,
+  } });
 });
 
 function requireStudent(req, _res, next) {
@@ -132,6 +159,49 @@ router.put('/meetings/:meetingId', async (req, res) => {
     return updated;
   });
   return res.json({ data: meeting });
+});
+
+async function prepareMove(meetingId, destination, user, transaction) {
+  const startsAt = parseScheduleInstant(destination);
+  const year = startsAt && DateTime.fromISO(startsAt, { zone: scheduleZone }).year;
+  if (!startsAt || year < 1900 || year > 9998) fail(400, 'Укажите однозначное время начала пары с 1900 по 9998 год');
+  const current = await meetingById(meetingId, transaction);
+  if (current.cancelledAt) fail(409, 'Отменённую пару нужно сначала восстановить в журнале');
+  if (current.startsAt.toISOString() === startsAt) fail(400, 'Выберите другое время');
+  const room = await requireRoom(current.roomId, null, transaction);
+  const draft = { ...current, roomId: room.id, room: room.label, startsAt };
+  const preview = createHmac('sha256', process.env.JWT_SECRET)
+    .update(JSON.stringify(['week-move', user.id, user.sessionVersion, current, room.id, startsAt])).digest();
+  return { draft, preview };
+}
+
+router.post('/meetings/:meetingId/move/preview', async (req, res) => {
+  requireAdmin(req.user);
+  const { draft, preview } = await prepareMove(req.params.meetingId, req.body?.startsAt, req.user);
+  const conflicts = await storedOverlaps([draft], undefined, null);
+  res.set('Cache-Control', 'private, no-store').json({ data: {
+    preview: conflicts.length ? null : preview.toString('hex'),
+    startsAt: draft.startsAt,
+    conflicts: conflicts.map((conflict) => ({
+      id: conflict.id, kind: conflict.kind, startsAt: conflict.startsAt, message: conflictMessage(conflict),
+    })),
+  } });
+});
+
+router.put('/meetings/:meetingId/move', async (req, res) => {
+  const expected = req.body?.preview;
+  requireAdmin(req.user);
+  if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) fail(400, 'Сначала проверьте перенос');
+  const data = await asAdmin(req.user, async (transaction) => {
+    const { draft, preview } = await prepareMove(req.params.meetingId, req.body?.startsAt, req.user, transaction);
+    if (!timingSafeEqual(preview, Buffer.from(expected, 'hex'))) fail(409, 'Пара изменилась. Проверьте перенос ещё раз');
+    await checkConflict(draft, transaction);
+    const [updated] = await rows(`UPDATE "ClassMeetings" SET "startsAt" = :startsAt, "roomId" = :roomId, room = :room
+      WHERE id = :id RETURNING id, "startsAt"`, draft, transaction);
+    await notifySchedule(draft, 'rescheduled', transaction);
+    return updated;
+  });
+  res.json({ data });
 });
 
 router.put('/meetings/:meetingId/cancellation', async (req, res) => {

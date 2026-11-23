@@ -22,7 +22,7 @@ export function Schedule({ account }) {
   return <main className="studio-container">
     <header className="student-panel-heading schedule-heading">
       <h1>Моё расписание</h1>
-      <ScheduleExport />
+      <div className="meeting-actions"><Link className="studio-outline" to="/schedule/week">Недельная сетка</Link><ScheduleExport /></div>
     </header>
     <p>{account.groupName ? `Группа ${account.groupName}${account.subgroup ? ` · подгруппа ${account.subgroup}` : ''}. Посещаемость и оценки отображаются рядом с занятиями.` : 'Расписание учебных занятий и ваши отметки.'}</p>
     {loading && <p role="status">Загружаем расписание…</p>}

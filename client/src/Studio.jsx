@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getApiError, getData, login } from './api.js';
 import Planning from './features/planning/Planning.jsx';
+import Timetable from './features/timetable/Timetable.jsx';
 import Facilities from './features/facilities/Facilities.jsx';
 import AcademicAdmin from './features/academic/AcademicAdmin.jsx';
 import CourseManagement from './features/management/CourseManagement.jsx';
@@ -165,6 +166,7 @@ export default function Studio() {
             {account?.role === 'student' && <NavLink to="/schedule">Моё расписание</NavLink>}
             {account?.role === 'student' && <NotificationsLink />}
             {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
+            {account && <NavLink to="/schedule/week">Неделя</NavLink>}
             {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
             {account?.role === 'admin' && <NavLink to="/academic">Группы и доступ</NavLink>}
             {account?.role === 'admin' && <NavLink to="/facilities">Аудитории</NavLink>}
@@ -192,6 +194,8 @@ export default function Studio() {
             account={account} avatar={avatar} onPasswordChanged={passwordChanged} onUpdate={(changes) => setAccount((current) => current && { ...current, ...changes })} />
             : <Navigate to="/login" state={{ next: '/profile' }} replace />} />
           <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
+          <Route path="/schedule/week" element={profileLoading ? loadingView : account ? <Timetable key={account.id} account={account} />
+            : <Navigate to="/login" state={{ next: location.pathname + location.search }} replace />} />
           <Route path="/notifications" element={profileLoading ? loadingView : account?.role === 'student'
             ? <Notifications key={account.id} /> : <Navigate to="/" replace />} />
           <Route path="/journal" element={profileLoading ? loadingView : canOpenJournal ? <Journal account={account} /> : <Navigate to="/" replace />} />

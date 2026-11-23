@@ -60,10 +60,14 @@ function storedOverlaps(meetings, transaction, limit = 8) {
   `, { meetings: JSON.stringify(meetings), limit }, transaction);
 }
 
+function conflictMessage(conflict) {
+  if (conflict.kind === 'closure') return `Аудитория закрыта: «${conflict.title}»`;
+  return `Пересечение по ${conflict.resources.map((key) => resourceLabels[key]).join(', ')} с занятием «${conflict.title}»`;
+}
+
 async function checkConflict(meeting, transaction) {
-  const [conflict] = await storedOverlaps([meeting], transaction);
-  if (conflict?.kind === 'closure') fail(409, `Аудитория закрыта: «${conflict.title}»`);
-  if (conflict) fail(409, `Пересечение по ${conflict.resources.map((key) => resourceLabels[key]).join(', ')} с занятием «${conflict.title}»`);
+  const [conflict] = await storedOverlaps([meeting], transaction, 1);
+  if (conflict) fail(409, conflictMessage(conflict));
 }
 
 async function createMeetings(meetings, transaction) {
@@ -79,4 +83,4 @@ async function createMeetings(meetings, transaction) {
   return added;
 }
 
-module.exports = { meetingFields, resourceLabels, storedOverlaps, checkConflict, createMeetings };
+module.exports = { meetingFields, resourceLabels, storedOverlaps, conflictMessage, checkConflict, createMeetings };

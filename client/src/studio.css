@@ -17,7 +17,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: .85rem 1.3rem;
-  padding: 1rem max(1.25rem, calc((100vw - 71rem) / 2));
+  padding: 1rem max(1.25rem, calc((100vw - 77rem) / 2));
   color: #fff;
   background: var(--nav);
 }
