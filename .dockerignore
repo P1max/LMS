@@ -9,3 +9,8 @@ coverage
 .DS_Store
 
 backups
+
+tests
+test-results
+playwright.config.cjs
+jest.config.cjs
