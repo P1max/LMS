@@ -1,5 +1,9 @@
 @baseUrl = http://localhost:3000
 @token = paste-token-here
+# После POST подставьте data.id из ответа для нужного ресурса.
+@createdCourseId = replace-with-created-id
+@createdStudentId = replace-with-created-id
+@createdLessonId = replace-with-created-id
 
 ### Зарегистрировать студента
 POST {{baseUrl}}/auth/register
@@ -91,7 +95,7 @@ GET {{baseUrl}}/api/v1/courses?status=published&search=web
 ### ПЗ2: получить курс по ID
 GET {{baseUrl}}/api/v1/courses/1
 
-### ПЗ2: создать курс (на текущих данных он получит ID 5)
+### ПЗ2: создать курс
 POST {{baseUrl}}/api/v1/courses
 Content-Type: application/json
 
@@ -104,7 +108,7 @@ Content-Type: application/json
 }
 
 ### ПЗ2: полностью заменить созданный курс
-PUT {{baseUrl}}/api/v1/courses/5
+PUT {{baseUrl}}/api/v1/courses/{{createdCourseId}}
 Content-Type: application/json
 
 {
@@ -116,7 +120,7 @@ Content-Type: application/json
 }
 
 ### ПЗ2: изменить только описание курса
-PATCH {{baseUrl}}/api/v1/courses/5
+PATCH {{baseUrl}}/api/v1/courses/{{createdCourseId}}
 Content-Type: application/json
 
 {
@@ -124,7 +128,7 @@ Content-Type: application/json
 }
 
 ### ПЗ2: удалить созданный курс
-DELETE {{baseUrl}}/api/v1/courses/5
+DELETE {{baseUrl}}/api/v1/courses/{{createdCourseId}}
 
 ### ПЗ2: список студентов и поиск
 GET {{baseUrl}}/api/v1/students?search=Алексей
@@ -132,7 +136,7 @@ GET {{baseUrl}}/api/v1/students?search=Алексей
 ### ПЗ2: получить студента по ID
 GET {{baseUrl}}/api/v1/students/1
 
-### ПЗ2: создать студента (при чистом запуске его ID будет 3)
+### ПЗ2: создать студента
 POST {{baseUrl}}/api/v1/students
 Content-Type: application/json
 
@@ -143,7 +147,7 @@ Content-Type: application/json
 }
 
 ### ПЗ2: полностью заменить студента
-PUT {{baseUrl}}/api/v1/students/3
+PUT {{baseUrl}}/api/v1/students/{{createdStudentId}}
 Content-Type: application/json
 
 {
@@ -153,7 +157,7 @@ Content-Type: application/json
 }
 
 ### ПЗ2: частично изменить группу студента
-PATCH {{baseUrl}}/api/v1/students/3
+PATCH {{baseUrl}}/api/v1/students/{{createdStudentId}}
 Content-Type: application/json
 
 {
@@ -161,7 +165,7 @@ Content-Type: application/json
 }
 
 ### ПЗ2: удалить созданного студента
-DELETE {{baseUrl}}/api/v1/students/3
+DELETE {{baseUrl}}/api/v1/students/{{createdStudentId}}
 
 ### ПЗ2: список занятий, связанных с курсом 1
 GET {{baseUrl}}/api/v1/lessons?courseId=1
@@ -169,7 +173,7 @@ GET {{baseUrl}}/api/v1/lessons?courseId=1
 ### ПЗ2: получить занятие по ID
 GET {{baseUrl}}/api/v1/lessons/1
 
-### ПЗ2: создать занятие для курса 1 (при чистом запуске ID будет 3)
+### ПЗ2: создать занятие для курса 1
 POST {{baseUrl}}/api/v1/lessons
 Content-Type: application/json
 
@@ -182,7 +186,7 @@ Content-Type: application/json
 }
 
 ### ПЗ2: полностью заменить занятие
-PUT {{baseUrl}}/api/v1/lessons/3
+PUT {{baseUrl}}/api/v1/lessons/{{createdLessonId}}
 Content-Type: application/json
 
 {
@@ -194,7 +198,7 @@ Content-Type: application/json
 }
 
 ### ПЗ2: частично изменить длительность занятия
-PATCH {{baseUrl}}/api/v1/lessons/3
+PATCH {{baseUrl}}/api/v1/lessons/{{createdLessonId}}
 Content-Type: application/json
 
 {
@@ -202,7 +206,7 @@ Content-Type: application/json
 }
 
 ### ПЗ2: удалить созданное занятие
-DELETE {{baseUrl}}/api/v1/lessons/3
+DELETE {{baseUrl}}/api/v1/lessons/{{createdLessonId}}
 
 ### ПЗ2: ошибка валидации обязательных полей
 POST {{baseUrl}}/api/v1/students

@@ -19,7 +19,7 @@ function validatePayload(body, schema, { requireAll = false } = {}) {
     return 'Request body must contain at least one field';
   }
 
-  const unexpectedField = fields.find((field) => !schema[field]);
+  const unexpectedField = fields.find((field) => !Object.hasOwn(schema, field));
   if (unexpectedField) {
     return `Unexpected field "${unexpectedField}"`;
   }

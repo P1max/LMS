@@ -205,6 +205,9 @@ async function deleteCourse(req, res, next) {
 
     return res.status(204).send();
   } catch (error) {
+    if (error.parent?.constraint === 'Lessons_courseId_fkey') {
+      return res.status(409).json({ error: 'Course has lessons and cannot be deleted' });
+    }
     return next(error);
   }
 }

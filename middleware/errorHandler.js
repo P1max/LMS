@@ -1,5 +1,23 @@
 'use strict';
 
+const { ConnectionError, DatabaseError } = require('sequelize');
+
+// PostgreSQL can disconnect an established session during shutdown.
+const disconnectCodes = new Set([
+  '57P01', '57P02', '57P03', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT',
+]);
+
+function isDatabaseUnavailable(error) {
+  const driverError = error.parent;
+  return error instanceof ConnectionError || (
+    error instanceof DatabaseError && (
+      disconnectCodes.has(driverError?.code) ||
+      driverError?.code?.startsWith('08') ||
+      driverError?.message === 'Connection terminated unexpectedly'
+    )
+  );
+}
+
 function isApiRequest(req) {
   const path = req.path;
   return (
@@ -27,23 +45,15 @@ function notFoundHandler(req, res) {
 }
 
 function getPublicErrorDetails(error) {
+  if (isDatabaseUnavailable(error)) {
+    return {
+      statusCode: 503,
+      title: 'База данных недоступна',
+      message: 'База данных временно недоступна. Попробуйте позже.',
+    };
+  }
+
   switch (error.code) {
-    case 'COURSE_DATA_UNAVAILABLE':
-      return {
-        title: 'Файл данных недоступен',
-        message: [
-          'Не удалось прочитать или сохранить данные в файле data/courses.json.',
-          'Убедитесь, что путь не занят каталогом и у приложения есть права чтения и записи.',
-        ].join(' '),
-      };
-    case 'COURSE_DATA_INVALID':
-      return {
-        title: 'Файл данных повреждён',
-        message: [
-          'Не удалось обработать данные курсов.',
-          'Проверьте формат JSON и наличие массива записей.',
-        ].join(' '),
-      };
     case 'REQUEST_LOG_UNAVAILABLE':
       return {
         title: 'Журнал запросов недоступен',
@@ -70,9 +80,14 @@ function errorHandler(err, req, res, _next) {
     return res.status(400).json({ error: err.errors[0].message });
   }
 
+  if (err.name === 'SequelizeForeignKeyConstraintError' && err.index === 'Lessons_courseId_fkey') {
+    return res.status(400).json({ error: 'courseId must identify an existing course' });
+  }
+
   if (err.name === 'SequelizeUniqueConstraintError') {
+    const isEmailConflict = err.fields?.email || err.parent?.constraint === 'students_email_key';
     return res.status(409).json({
-      error: err.fields?.email ? 'Email already registered' : 'Resource already exists',
+      error: isEmailConflict ? 'Email already registered' : 'Resource already exists',
     });
   }
 
@@ -102,15 +117,16 @@ function errorHandler(err, req, res, _next) {
   const publicDetails = getPublicErrorDetails(err);
 
   if (!isApiRequest(req) && req.accepts('html')) {
-    return res.status(500).render('500', {
-      statusCode: 500,
+    const statusCode = publicDetails?.statusCode ?? 500;
+    return res.status(statusCode).render('500', {
+      statusCode,
       title: publicDetails?.title || 'Ошибка сервера',
       message:
         publicDetails?.message || 'Во время обработки запроса произошла ошибка.',
     });
   }
 
-  return res.status(err.status || 500).json({
+  return res.status(publicDetails?.statusCode ?? err.status ?? 500).json({
     error: publicDetails?.message || (err.status ? err.message : 'Internal server error'),
   });
 }

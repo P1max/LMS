@@ -1,16 +1,8 @@
 'use strict';
 
 const courseModel = require('../models/courseModel');
-const lessonModel = require('../models/lessonModel');
 const { parseId, validatePayload } = require('../utils/validation');
-
-const courseSchema = {
-  title: { type: 'string', required: true, maxLength: 30 },
-  description: { type: 'string', required: true, maxLength: 50 },
-  teacher: { type: 'string', required: true, maxLength: 25 },
-  durationHours: { type: 'positiveNumber', required: true, minimum: 0, maximum: 10000 },
-  status: { type: 'string', values: ['draft', 'published', 'archived'] },
-};
+const { courseSchema } = require('../config/apiSchemas');
 
 async function getCourses(req, res, next) {
   const { status, search } = req.query;
@@ -80,7 +72,7 @@ async function updateCourse(req, res, next) {
   }
 
   try {
-    const course = await courseModel.update(id, req.body);
+    const course = await courseModel.update(id, { status: 'draft', ...req.body });
     if (!course) {
       return res.status(404).json({ error: 'Course not found' });
     }
@@ -103,7 +95,7 @@ async function patchCourse(req, res, next) {
   }
 
   try {
-    const course = await courseModel.patch(id, req.body);
+    const course = await courseModel.update(id, req.body);
     if (!course) {
       return res.status(404).json({ error: 'Course not found' });
     }
@@ -121,16 +113,14 @@ async function deleteCourse(req, res, next) {
   }
 
   try {
-    if (!(await courseModel.getById(id))) {
+    if (!(await courseModel.remove(id))) {
       return res.status(404).json({ error: 'Course not found' });
     }
-    if (lessonModel.hasForCourse(id)) {
-      return res.status(409).json({ error: 'Course has lessons and cannot be deleted' });
-    }
-
-    await courseModel.remove(id);
     return res.status(204).send();
   } catch (error) {
+    if (error.parent?.constraint === 'Lessons_courseId_fkey') {
+      return res.status(409).json({ error: 'Course has lessons and cannot be deleted' });
+    }
     return next(error);
   }
 }
