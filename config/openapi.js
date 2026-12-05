@@ -17,6 +17,7 @@ const resources = [
       teacher: 'Елена Волкова',
       durationHours: 40,
       status: 'draft',
+      startDate: '2026-12-14T09:00:00.000Z',
     },
     patch: { status: 'published' },
     deleteConflict: 'У курса есть занятия',
@@ -57,6 +58,8 @@ function property(rules) {
       return { ...identifier, minimum: minimum ?? 1, maximum: maximum ?? identifier.maximum };
     case 'positiveNumber':
       return { type: 'number', minimum, maximum };
+    case 'date':
+      return { ...timestamp, nullable: rules.nullable };
     case 'email':
       return { type: 'string', format: 'email', maxLength };
     default:

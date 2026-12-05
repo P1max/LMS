@@ -37,57 +37,11 @@ GET {{baseUrl}}/profile
 ### Проверка сервера
 GET {{baseUrl}}/
 
-### Получить все курсы
-GET {{baseUrl}}/courses
-
-### Фильтрация по статусу и поиск
-GET {{baseUrl}}/courses?status=published&search=web
-
-### Получить курс по ID
-GET {{baseUrl}}/courses/1
-
-### Создать курс (после миграций и seed он получит ID 3)
-POST {{baseUrl}}/courses
-Content-Type: application/json
-
-{
-  "title": "Электронный журнал",
-  "description": "Оценки и посещаемость",
-  "teacher": "Елена Волкова",
-  "durationHours": 40,
-  "status": "draft",
-  "startDate": "2026-11-01T09:00:00.000Z"
-}
-
-### Полностью обновить созданный курс
-PUT {{baseUrl}}/courses/3
-Content-Type: application/json
-
-{
-  "title": "Электронный журнал",
-  "description": "Оценки, расписание и посещаемость",
-  "teacher": "Елена Волкова",
-  "durationHours": 44,
-  "status": "published",
-  "startDate": "2026-11-05T09:00:00.000Z"
-}
-
-### Удалить созданный курс
-DELETE {{baseUrl}}/courses/3
-
-### Проверить ошибку 404 после удаления
-GET {{baseUrl}}/courses/3
-
-### Проверить ошибку 400
-POST {{baseUrl}}/courses
-Content-Type: application/json
-
-{
-  "title": ""
-}
-
 ### ПЗ2: получить описание API
 GET {{baseUrl}}/api/v1
+
+### ПЗ2: получить все курсы
+GET {{baseUrl}}/api/v1/courses
 
 ### ПЗ2: получить курсы с фильтрами
 GET {{baseUrl}}/api/v1/courses?status=published&search=web
@@ -104,7 +58,8 @@ Content-Type: application/json
   "description": "Расписание, оценки и посещаемость",
   "teacher": "Елена Волкова",
   "durationHours": 40,
-  "status": "draft"
+  "status": "draft",
+  "startDate": "2026-12-14T09:00:00.000Z"
 }
 
 ### ПЗ2: полностью заменить созданный курс
@@ -116,7 +71,8 @@ Content-Type: application/json
   "description": "Курсы, расписание и оценки",
   "teacher": "Елена Волкова",
   "durationHours": 44,
-  "status": "published"
+  "status": "published",
+  "startDate": "2026-12-15T09:00:00.000Z"
 }
 
 ### ПЗ2: изменить только описание курса
@@ -129,6 +85,17 @@ Content-Type: application/json
 
 ### ПЗ2: удалить созданный курс
 DELETE {{baseUrl}}/api/v1/courses/{{createdCourseId}}
+
+### ПЗ2: ошибка 404 после удаления курса
+GET {{baseUrl}}/api/v1/courses/{{createdCourseId}}
+
+### ПЗ2: ошибка 400 при неверных данных курса
+POST {{baseUrl}}/api/v1/courses
+Content-Type: application/json
+
+{
+  "title": ""
+}
 
 ### ПЗ2: список студентов и поиск
 GET {{baseUrl}}/api/v1/students?search=Алексей

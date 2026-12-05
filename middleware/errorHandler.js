@@ -23,8 +23,6 @@ function isApiRequest(req) {
   return (
     path === '/api' ||
     path.startsWith('/api/') ||
-    path === '/courses' ||
-    path.startsWith('/courses/') ||
     path === '/auth' ||
     path.startsWith('/auth/') ||
     path === '/profile' ||

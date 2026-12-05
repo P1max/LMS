@@ -3,7 +3,6 @@ const path = require('path');
 const swaggerUi = require('swagger-ui-express');
 const openapi = require('./config/openapi');
 const authRoutes = require('./routes/auth');
-const courseRoutes = require('./routes/courseRoutes');
 const pageRoutes = require('./routes/pageRoutes');
 const userRoutes = require('./routes/userRoutes');
 const apiRoutes = require('./routes/apiRoutes');
@@ -31,7 +30,6 @@ app.use('/auth', authRoutes);
 app.use('/', pageRoutes);
 app.use('/', userRoutes);
 app.use('/api/v1', apiRoutes);
-app.use('/courses', courseRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

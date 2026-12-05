@@ -6,6 +6,7 @@ const courseSchema = {
   teacher: { type: 'string', required: true, maxLength: 25 },
   durationHours: { type: 'positiveNumber', required: true, minimum: 0, maximum: 10000 },
   status: { type: 'string', values: ['draft', 'published', 'archived'] },
+  startDate: { type: 'date', nullable: true },
 };
 
 const studentSchema = {
