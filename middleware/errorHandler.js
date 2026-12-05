@@ -85,7 +85,8 @@ function errorHandler(err, req, res, _next) {
   }
 
   if (err.name === 'SequelizeUniqueConstraintError') {
-    const isEmailConflict = err.fields?.email || err.parent?.constraint === 'students_email_key';
+    const emailConstraints = ['students_email_key', 'users_email_normalized_key'];
+    const isEmailConflict = err.fields?.email || emailConstraints.includes(err.parent?.constraint);
     return res.status(409).json({
       error: isEmailConflict ? 'Email already registered' : 'Resource already exists',
     });
