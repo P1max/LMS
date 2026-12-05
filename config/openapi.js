@@ -1,51 +1,11 @@
 'use strict';
 
-const { courseSchema, studentSchema, lessonSchema } = require('./apiSchemas');
+const resources = require('./openapiResources');
 
 const identifier = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
 const timestamp = { type: 'string', format: 'date-time' };
 const search = query('search', { type: 'string', maxLength: 100 }, 'Поиск по ресурсу');
-const resources = [
-  {
-    path: '/courses',
-    tag: 'Курсы',
-    schema: courseSchema,
-    filters: [query('status', property(courseSchema.status), 'Статус курса'), search],
-    example: {
-      title: 'Курс для защиты',
-      description: 'Основы веб-разработки',
-      teacher: 'Елена Волкова',
-      durationHours: 40,
-      status: 'draft',
-      startDate: '2026-12-14T09:00:00.000Z',
-    },
-    patch: { status: 'published' },
-    deleteConflict: 'У курса есть занятия',
-  },
-  {
-    path: '/students',
-    tag: 'Студенты',
-    schema: studentSchema,
-    filters: [query('group', property(studentSchema.group), 'Учебная группа'), search],
-    example: { fullName: 'Иван Петров', email: 'demo.student@lms.local', group: 'ИТ-21' },
-    patch: { group: 'ИТ-22' },
-    writeConflict: 'Адрес электронной почты уже занят',
-  },
-  {
-    path: '/lessons',
-    tag: 'Занятия',
-    schema: lessonSchema,
-    filters: [query('courseId', property(lessonSchema.courseId), 'Идентификатор курса'), search],
-    example: {
-      courseId: 1,
-      title: 'Основы CSS',
-      description: 'Селекторы, свойства и каскад',
-      orderNumber: 2,
-      durationMinutes: 90,
-    },
-    patch: { durationMinutes: 110 },
-  },
-];
+
 
 function query(name, schema, description) {
   return { name, in: 'query', schema, description };
@@ -122,7 +82,10 @@ function resourcePaths(resource) {
       get: {
         tags,
         summary: 'Получить список',
-        parameters: filters,
+        parameters: [
+          ...Object.entries(filters).map(([name, description]) => query(name, properties[name], description)),
+          search,
+        ],
         responses: { 200: response('Список записей', list), 400: badRequest, ...serverErrors },
       },
       post: {

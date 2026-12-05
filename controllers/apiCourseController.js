@@ -1,10 +1,9 @@
 'use strict';
 
 const courseModel = require('../models/courseModel');
-const { parseId, validatePayload } = require('../utils/validation');
 const { courseSchema } = require('../config/apiSchemas');
 
-async function getCourses(req, res, next) {
+async function getCourses(req, res) {
   const { status, search } = req.query;
   if (status !== undefined && !courseSchema.status.values.includes(status)) {
     return res.status(400).json({ error: 'Invalid course status filter' });
@@ -16,101 +15,50 @@ async function getCourses(req, res, next) {
     return res.status(400).json({ error: 'Search must not exceed 100 characters' });
   }
 
-  try {
-    const courses = await courseModel.getAll({ status, search });
-    return res.status(200).json({ count: courses.length, data: courses });
-  } catch (error) {
-    return next(error);
-  }
+  const courses = await courseModel.getAll({ status, search });
+  return res.status(200).json({ count: courses.length, data: courses });
 }
 
-async function getCourseById(req, res, next) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Course ID must be a positive integer' });
+async function getCourseById(_req, res) {
+  const id = res.locals.resourceId;
+
+  const course = await courseModel.getById(id);
+  if (!course) {
+    return res.status(404).json({ error: 'Course not found' });
   }
 
-  try {
-    const course = await courseModel.getById(id);
-    if (!course) {
-      return res.status(404).json({ error: 'Course not found' });
-    }
-
-    return res.status(200).json({ data: course });
-  } catch (error) {
-    return next(error);
-  }
+  return res.status(200).json({ data: course });
 }
 
-async function createCourse(req, res, next) {
-  const validationError = validatePayload(req.body, courseSchema, {
-    requireAll: true,
-  });
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
-
-  try {
-    const course = await courseModel.create(req.body);
-    return res.status(201).location(`/api/v1/courses/${course.id}`).json({ data: course });
-  } catch (error) {
-    return next(error);
-  }
+async function createCourse(req, res) {
+  const course = await courseModel.create(req.body);
+  return res.status(201).location(`/api/v1/courses/${course.id}`).json({ data: course });
 }
 
-async function updateCourse(req, res, next) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Course ID must be a positive integer' });
+async function updateCourse(req, res) {
+  const id = res.locals.resourceId;
+
+  const course = await courseModel.update(id, { status: 'draft', ...req.body });
+  if (!course) {
+    return res.status(404).json({ error: 'Course not found' });
   }
 
-  const validationError = validatePayload(req.body, courseSchema, {
-    requireAll: true,
-  });
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
-
-  try {
-    const course = await courseModel.update(id, { status: 'draft', ...req.body });
-    if (!course) {
-      return res.status(404).json({ error: 'Course not found' });
-    }
-
-    return res.status(200).json({ data: course });
-  } catch (error) {
-    return next(error);
-  }
+  return res.status(200).json({ data: course });
 }
 
-async function patchCourse(req, res, next) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Course ID must be a positive integer' });
+async function patchCourse(req, res) {
+  const id = res.locals.resourceId;
+
+  const course = await courseModel.update(id, req.body);
+  if (!course) {
+    return res.status(404).json({ error: 'Course not found' });
   }
 
-  const validationError = validatePayload(req.body, courseSchema);
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
-
-  try {
-    const course = await courseModel.update(id, req.body);
-    if (!course) {
-      return res.status(404).json({ error: 'Course not found' });
-    }
-
-    return res.status(200).json({ data: course });
-  } catch (error) {
-    return next(error);
-  }
+  return res.status(200).json({ data: course });
 }
 
-async function deleteCourse(req, res, next) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Course ID must be a positive integer' });
-  }
+async function deleteCourse(_req, res) {
+  const id = res.locals.resourceId;
 
   try {
     if (!(await courseModel.remove(id))) {
@@ -121,7 +69,7 @@ async function deleteCourse(req, res, next) {
     if (error.parent?.constraint === 'Lessons_courseId_fkey') {
       return res.status(409).json({ error: 'Course has lessons and cannot be deleted' });
     }
-    return next(error);
+    throw error;
   }
 }
 

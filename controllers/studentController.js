@@ -1,8 +1,6 @@
 'use strict';
 
 const studentModel = require('../models/studentModel');
-const { parseId, validatePayload } = require('../utils/validation');
-const { studentSchema } = require('../config/apiSchemas');
 
 async function getStudents(req, res) {
   const { group, search } = req.query;
@@ -23,11 +21,8 @@ async function getStudents(req, res) {
   return res.status(200).json({ count: students.length, data: students });
 }
 
-async function getStudentById(req, res) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Student ID must be a positive integer' });
-  }
+async function getStudentById(_req, res) {
+  const id = res.locals.resourceId;
 
   const student = await studentModel.getById(id);
   if (!student) {
@@ -38,29 +33,12 @@ async function getStudentById(req, res) {
 }
 
 async function createStudent(req, res) {
-  const validationError = validatePayload(req.body, studentSchema, {
-    requireAll: true,
-  });
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
-
   const student = await studentModel.create(req.body);
   return res.status(201).location(`/api/v1/students/${student.id}`).json({ data: student });
 }
 
 async function updateStudent(req, res) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Student ID must be a positive integer' });
-  }
-
-  const validationError = validatePayload(req.body, studentSchema, {
-    requireAll: true,
-  });
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
+  const id = res.locals.resourceId;
 
   const student = await studentModel.update(id, req.body);
   if (!student) {
@@ -71,15 +49,7 @@ async function updateStudent(req, res) {
 }
 
 async function patchStudent(req, res) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Student ID must be a positive integer' });
-  }
-
-  const validationError = validatePayload(req.body, studentSchema);
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
+  const id = res.locals.resourceId;
 
   const student = await studentModel.update(id, req.body);
   if (!student) {
@@ -89,11 +59,8 @@ async function patchStudent(req, res) {
   return res.status(200).json({ data: student });
 }
 
-async function deleteStudent(req, res) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Student ID must be a positive integer' });
-  }
+async function deleteStudent(_req, res) {
+  const id = res.locals.resourceId;
 
   if (!await studentModel.remove(id)) {
     return res.status(404).json({ error: 'Student not found' });

@@ -1,8 +1,7 @@
 'use strict';
 
 const lessonModel = require('../models/lessonModel');
-const { parseId, validatePayload } = require('../utils/validation');
-const { lessonSchema } = require('../config/apiSchemas');
+const { parseId } = require('../utils/validation');
 
 async function getLessons(req, res) {
   const { courseId, search } = req.query;
@@ -25,11 +24,8 @@ async function getLessons(req, res) {
   return res.status(200).json({ count: lessons.length, data: lessons });
 }
 
-async function getLessonById(req, res) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Lesson ID must be a positive integer' });
-  }
+async function getLessonById(_req, res) {
+  const id = res.locals.resourceId;
 
   const lesson = await lessonModel.getById(id);
   if (!lesson) {
@@ -40,29 +36,12 @@ async function getLessonById(req, res) {
 }
 
 async function createLesson(req, res) {
-  const validationError = validatePayload(req.body, lessonSchema, {
-    requireAll: true,
-  });
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
-
   const lesson = await lessonModel.create(req.body);
   return res.status(201).location(`/api/v1/lessons/${lesson.id}`).json({ data: lesson });
 }
 
 async function updateLesson(req, res) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Lesson ID must be a positive integer' });
-  }
-
-  const validationError = validatePayload(req.body, lessonSchema, {
-    requireAll: true,
-  });
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
+  const id = res.locals.resourceId;
 
   const lesson = await lessonModel.update(id, req.body);
   if (!lesson) {
@@ -73,15 +52,7 @@ async function updateLesson(req, res) {
 }
 
 async function patchLesson(req, res) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Lesson ID must be a positive integer' });
-  }
-
-  const validationError = validatePayload(req.body, lessonSchema);
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
+  const id = res.locals.resourceId;
 
   const lesson = await lessonModel.update(id, req.body);
   if (!lesson) {
@@ -91,11 +62,8 @@ async function patchLesson(req, res) {
   return res.status(200).json({ data: lesson });
 }
 
-async function deleteLesson(req, res) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Lesson ID must be a positive integer' });
-  }
+async function deleteLesson(_req, res) {
+  const id = res.locals.resourceId;
 
   if (!await lessonModel.remove(id)) {
     return res.status(404).json({ error: 'Lesson not found' });
