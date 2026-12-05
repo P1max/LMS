@@ -26,7 +26,6 @@ function isApiRequest(req) {
     path === '/auth' ||
     path.startsWith('/auth/') ||
     path === '/profile' ||
-    path === '/admin' ||
     path.startsWith('/admin/')
   );
 }

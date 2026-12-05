@@ -1,6 +1,6 @@
 <%- include('partials/header', { title, user }) %>
 
-<a class="back-link" href="/<%= authQuery %>">← Вернуться к курсам</a>
+<a class="back-link" href="/">← Вернуться к курсам</a>
 <section class="form-card">
   <p class="eyebrow">Новый элемент</p>
   <h1>Добавить курс</h1>
@@ -10,7 +10,7 @@
     <div class="alert" role="alert"><%= error %></div>
   <% } %>
 
-  <form method="post" action="/add<%= authQuery %>" class="course-form">
+  <form method="post" action="/add" class="course-form">
     <label>
       Название курса
       <input type="text" name="title" value="<%= form.title || '' %>" maxlength="<%= formConstraints.textFields.title.maxLength %>" required />

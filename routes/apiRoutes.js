@@ -2,6 +2,7 @@
 
 const express = require('express');
 const { courseSchema, studentSchema, lessonSchema } = require('../config/apiSchemas');
+const { authenticate } = require('../middleware/auth');
 const { validateResourceId, validateBody } = require('../middleware/apiValidation');
 const courseController = require('../controllers/apiCourseController');
 const studentController = require('../controllers/studentController');
@@ -23,38 +24,41 @@ router.get('/', (_req, res) => {
 
 router.get('/courses', courseController.getCourses);
 router.get('/courses/:id', courseId, courseController.getCourseById);
-router.post('/courses', validateBody(courseSchema, requireAll), courseController.createCourse);
+router.post('/courses', authenticate, validateBody(courseSchema, requireAll), courseController.createCourse);
 router.put(
   '/courses/:id',
+  authenticate,
   courseId,
   validateBody(courseSchema, requireAll),
   courseController.updateCourse,
 );
-router.patch('/courses/:id', courseId, validateBody(courseSchema), courseController.patchCourse);
-router.delete('/courses/:id', courseId, courseController.deleteCourse);
+router.patch('/courses/:id', authenticate, courseId, validateBody(courseSchema), courseController.patchCourse);
+router.delete('/courses/:id', authenticate, courseId, courseController.deleteCourse);
 
 router.get('/students', studentController.getStudents);
 router.get('/students/:id', studentId, studentController.getStudentById);
-router.post('/students', validateBody(studentSchema, requireAll), studentController.createStudent);
+router.post('/students', authenticate, validateBody(studentSchema, requireAll), studentController.createStudent);
 router.put(
   '/students/:id',
+  authenticate,
   studentId,
   validateBody(studentSchema, requireAll),
   studentController.updateStudent,
 );
-router.patch('/students/:id', studentId, validateBody(studentSchema), studentController.patchStudent);
-router.delete('/students/:id', studentId, studentController.deleteStudent);
+router.patch('/students/:id', authenticate, studentId, validateBody(studentSchema), studentController.patchStudent);
+router.delete('/students/:id', authenticate, studentId, studentController.deleteStudent);
 
 router.get('/lessons', lessonController.getLessons);
 router.get('/lessons/:id', lessonId, lessonController.getLessonById);
-router.post('/lessons', validateBody(lessonSchema, requireAll), lessonController.createLesson);
+router.post('/lessons', authenticate, validateBody(lessonSchema, requireAll), lessonController.createLesson);
 router.put(
   '/lessons/:id',
+  authenticate,
   lessonId,
   validateBody(lessonSchema, requireAll),
   lessonController.updateLesson,
 );
-router.patch('/lessons/:id', lessonId, validateBody(lessonSchema), lessonController.patchLesson);
-router.delete('/lessons/:id', lessonId, lessonController.deleteLesson);
+router.patch('/lessons/:id', authenticate, lessonId, validateBody(lessonSchema), lessonController.patchLesson);
+router.delete('/lessons/:id', authenticate, lessonId, lessonController.deleteLesson);
 
 module.exports = router;

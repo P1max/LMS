@@ -26,7 +26,6 @@ function renderErrorPage(res, status, message) {
 function getPageData(req) {
   return {
     user: req.user,
-    authQuery: '?auth=1',
     formatDate,
     formConstraints: COURSE_CONSTRAINTS,
   };
@@ -219,14 +218,7 @@ async function addCourse(req, res) {
   }
 
   await courseModel.create(result.data);
-  return res.redirect('/?auth=1');
-}
-
-function renderLogin(req, res) {
-  return res.render('login', {
-    title: 'Авторизация',
-    returnTo: req.query.returnTo || '/',
-  });
+  return res.redirect(303, '/');
 }
 
 module.exports = {
@@ -234,6 +226,5 @@ module.exports = {
   renderCourse,
   renderAddForm,
   addCourse,
-  renderLogin,
   formatDate,
 };

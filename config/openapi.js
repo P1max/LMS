@@ -41,6 +41,11 @@ function response(description, schema) {
 
 const error = object({ error: { type: 'string' } }, ['error']);
 const badRequest = response('Некорректный запрос', error);
+const writeSecurity = [{ bearerAuth: [] }, { browserSession: [] }];
+const authErrors = {
+  401: response('Требуется вход', error),
+  403: response('Запрос с cookie отправлен с другого сайта', error),
+};
 const notFound = response('Запись не найдена', error);
 const tooLarge = response('Тело запроса превышает допустимый размер', error);
 const serverErrors = {
@@ -71,7 +76,7 @@ function resourcePaths(resource) {
   }
 
   const updated = response('Запись обновлена', single);
-  const writeErrors = { 400: badRequest, 413: tooLarge, ...serverErrors };
+  const writeErrors = { 400: badRequest, 413: tooLarge, ...authErrors, ...serverErrors };
   if (writeConflict) {
     writeErrors[409] = response(writeConflict, error);
   }
@@ -91,6 +96,7 @@ function resourcePaths(resource) {
       post: {
         tags,
         summary: 'Создать запись',
+        security: writeSecurity,
         requestBody: body(),
         responses: {
           201: {
@@ -111,22 +117,26 @@ function resourcePaths(resource) {
       put: {
         tags,
         summary: 'Полностью обновить запись',
+        security: writeSecurity,
         requestBody: body(),
         responses: { 200: updated, 404: notFound, ...writeErrors },
       },
       patch: {
         tags,
         summary: 'Изменить переданные поля',
+        security: writeSecurity,
         requestBody: body(true),
         responses: { 200: updated, 404: notFound, ...writeErrors },
       },
       delete: {
         tags,
         summary: 'Удалить запись',
+        security: writeSecurity,
         responses: {
           204: { description: 'Запись удалена, тело ответа пустое' },
           400: badRequest,
           404: notFound,
+          ...authErrors,
           ...deleteConflict && { 409: response(deleteConflict, error) },
           ...serverErrors,
         },
@@ -137,7 +147,20 @@ function resourcePaths(resource) {
 
 module.exports = {
   openapi: '3.0.3',
-  info: { title: 'LMS REST API · Практическое занятие 2', version: '1.0.0' },
+  info: {
+    title: 'LMS REST API · Практическое занятие 2',
+    version: '1.0.0',
+    description: 'Для создания, изменения и удаления войдите через [форму входа](/login?returnTo=%2Fapi-docs%2F) или передайте JWT через **Authorize**.',
+  },
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      browserSession: {
+        type: 'apiKey', in: 'cookie', name: 'lms_session',
+        description: 'Cookie выдаётся после входа через форму и отправляется браузером автоматически.',
+      },
+    },
+  },
   servers: [{ url: '/api/v1' }],
   tags: [{ name: 'Обзор' }, ...resources.map(({ tag }) => ({ name: tag }))],
   paths: Object.assign({

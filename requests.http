@@ -5,12 +5,12 @@
 @createdStudentId = replace-with-created-id
 @createdLessonId = replace-with-created-id
 
-### Зарегистрировать студента
+### Зарегистрировать нового студента
 POST {{baseUrl}}/auth/register
 Content-Type: application/json
 
 {
-  "email": "student@lms.local",
+  "email": "new-student@lms.local",
   "password": "Student123!"
 }
 
@@ -21,6 +21,15 @@ Content-Type: application/json
 {
   "email": "admin@lms.local",
   "password": "Admin123!"
+}
+
+### Войти студентом (пароль из seed)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "student@lms.local",
+  "password": "Student123!"
 }
 
 ### Получить профиль текущего пользователя
@@ -51,6 +60,7 @@ GET {{baseUrl}}/api/v1/courses/1
 
 ### ПЗ2: создать курс
 POST {{baseUrl}}/api/v1/courses
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -64,6 +74,7 @@ Content-Type: application/json
 
 ### ПЗ2: полностью заменить созданный курс
 PUT {{baseUrl}}/api/v1/courses/{{createdCourseId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -77,6 +88,7 @@ Content-Type: application/json
 
 ### ПЗ2: изменить только описание курса
 PATCH {{baseUrl}}/api/v1/courses/{{createdCourseId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -85,12 +97,14 @@ Content-Type: application/json
 
 ### ПЗ2: удалить созданный курс
 DELETE {{baseUrl}}/api/v1/courses/{{createdCourseId}}
+Authorization: Bearer {{token}}
 
 ### ПЗ2: ошибка 404 после удаления курса
 GET {{baseUrl}}/api/v1/courses/{{createdCourseId}}
 
 ### ПЗ2: ошибка 400 при неверных данных курса
 POST {{baseUrl}}/api/v1/courses
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -105,6 +119,7 @@ GET {{baseUrl}}/api/v1/students/1
 
 ### ПЗ2: создать студента
 POST {{baseUrl}}/api/v1/students
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -115,6 +130,7 @@ Content-Type: application/json
 
 ### ПЗ2: полностью заменить студента
 PUT {{baseUrl}}/api/v1/students/{{createdStudentId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -125,6 +141,7 @@ Content-Type: application/json
 
 ### ПЗ2: частично изменить группу студента
 PATCH {{baseUrl}}/api/v1/students/{{createdStudentId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -133,6 +150,7 @@ Content-Type: application/json
 
 ### ПЗ2: удалить созданного студента
 DELETE {{baseUrl}}/api/v1/students/{{createdStudentId}}
+Authorization: Bearer {{token}}
 
 ### ПЗ2: список занятий, связанных с курсом 1
 GET {{baseUrl}}/api/v1/lessons?courseId=1
@@ -142,6 +160,7 @@ GET {{baseUrl}}/api/v1/lessons/1
 
 ### ПЗ2: создать занятие для курса 1
 POST {{baseUrl}}/api/v1/lessons
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -154,6 +173,7 @@ Content-Type: application/json
 
 ### ПЗ2: полностью заменить занятие
 PUT {{baseUrl}}/api/v1/lessons/{{createdLessonId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -166,6 +186,7 @@ Content-Type: application/json
 
 ### ПЗ2: частично изменить длительность занятия
 PATCH {{baseUrl}}/api/v1/lessons/{{createdLessonId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -174,9 +195,11 @@ Content-Type: application/json
 
 ### ПЗ2: удалить созданное занятие
 DELETE {{baseUrl}}/api/v1/lessons/{{createdLessonId}}
+Authorization: Bearer {{token}}
 
 ### ПЗ2: ошибка валидации обязательных полей
 POST {{baseUrl}}/api/v1/students
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
