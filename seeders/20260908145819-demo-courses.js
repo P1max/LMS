@@ -24,10 +24,12 @@ module.exports = {
         createdAt: new Date(),
         updatedAt: new Date(),
       },
-    ]);
+    ], { ignoreDuplicates: true });
 
     await queryInterface.sequelize.query(
-      `SELECT setval('"Courses_id_seq"', 2, true);`,
+      `SELECT setval('"Courses_id_seq"',
+        GREATEST(2, COALESCE((SELECT max(id) FROM "Courses"), 1), last_value), true)
+        FROM "Courses_id_seq";`,
     );
   },
 

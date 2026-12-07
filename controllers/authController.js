@@ -1,18 +1,10 @@
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
 const { User } = require('../models');
-
-function publicUser(user) {
-  return {
-    id: user.id,
-    email: user.email,
-    role: user.role,
-  };
-}
+const { readCredentials, publicUser, verifyCredentials } = require('../services/accountService');
+const { issueToken } = require('../services/sessionService');
 
 async function register(req, res, next) {
-  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const { email, password } = readCredentials(req.body);
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
@@ -34,28 +26,21 @@ async function register(req, res, next) {
 }
 
 async function login(req, res, next) {
-  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const { email, password } = readCredentials(req.body);
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
   }
 
   try {
-    const user = await User.findOne({ where: { email } });
-    const passwordMatches = user && (await bcrypt.compare(password, user.passwordHash));
-
-    if (!passwordMatches) {
+    const user = await verifyCredentials({ email, password });
+    if (!user) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: '1h' },
-    );
-
-    return res.status(200).json({ token, expiresIn: '1h', user: publicUser(user) });
+    return res.status(200).set('Cache-Control', 'no-store').json({
+      token: issueToken(user), expiresIn: '1h', user,
+    });
   } catch (error) {
     return next(error);
   }
