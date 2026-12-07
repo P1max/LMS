@@ -1,21 +1,26 @@
 'use strict';
 
 const express = require('express');
-const authMiddleware = require('../middleware/authMiddleware');
+const { requirePageSession, requireAdminPage } = require('../middleware/auth');
+const { requireSameOrigin } = require('../middleware/sameOrigin');
+const { renderLogin, signIn, signOut } = require('../controllers/sessionController');
+const { renderUsers } = require('../controllers/userController');
 const {
   renderHome,
   renderCourse,
   renderAddForm,
   addCourse,
-  renderLogin,
 } = require('../controllers/pageController');
 
 const router = express.Router();
 
 router.get('/login', renderLogin);
-router.get('/', authMiddleware, renderHome);
-router.get('/item/:id', authMiddleware, renderCourse);
-router.get('/add', authMiddleware, renderAddForm);
-router.post('/add', authMiddleware, addCourse);
+router.post('/login', requireSameOrigin, signIn);
+router.post('/logout', requireSameOrigin, signOut);
+router.get('/', requirePageSession, renderHome);
+router.get('/item/:id', requirePageSession, renderCourse);
+router.get('/admin', requirePageSession, requireAdminPage, renderUsers);
+router.get('/add', requirePageSession, renderAddForm);
+router.post('/add', requirePageSession, requireSameOrigin, addCourse);
 
 module.exports = router;

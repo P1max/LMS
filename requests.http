@@ -1,12 +1,16 @@
 @baseUrl = http://localhost:3000
 @token = paste-token-here
+# После POST подставьте data.id из ответа для нужного ресурса.
+@createdCourseId = replace-with-created-id
+@createdStudentId = replace-with-created-id
+@createdLessonId = replace-with-created-id
 
-### Зарегистрировать студента
+### Зарегистрировать нового студента
 POST {{baseUrl}}/auth/register
 Content-Type: application/json
 
 {
-  "email": "student@lms.local",
+  "email": "new-student@lms.local",
   "password": "Student123!"
 }
 
@@ -17,6 +21,15 @@ Content-Type: application/json
 {
   "email": "admin@lms.local",
   "password": "Admin123!"
+}
+
+### Войти студентом (пароль из seed)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "student@lms.local",
+  "password": "Student123!"
 }
 
 ### Получить профиль текущего пользователя
@@ -33,57 +46,11 @@ GET {{baseUrl}}/profile
 ### Проверка сервера
 GET {{baseUrl}}/
 
-### Получить все курсы
-GET {{baseUrl}}/courses
-
-### Фильтрация по статусу и поиск
-GET {{baseUrl}}/courses?status=published&search=web
-
-### Получить курс по ID
-GET {{baseUrl}}/courses/1
-
-### Создать курс (после миграций и seed он получит ID 3)
-POST {{baseUrl}}/courses
-Content-Type: application/json
-
-{
-  "title": "Электронный журнал",
-  "description": "Оценки и посещаемость",
-  "teacher": "Елена Волкова",
-  "durationHours": 40,
-  "status": "draft",
-  "startDate": "2026-11-01T09:00:00.000Z"
-}
-
-### Полностью обновить созданный курс
-PUT {{baseUrl}}/courses/3
-Content-Type: application/json
-
-{
-  "title": "Электронный журнал",
-  "description": "Оценки, расписание и посещаемость",
-  "teacher": "Елена Волкова",
-  "durationHours": 44,
-  "status": "published",
-  "startDate": "2026-11-05T09:00:00.000Z"
-}
-
-### Удалить созданный курс
-DELETE {{baseUrl}}/courses/3
-
-### Проверить ошибку 404 после удаления
-GET {{baseUrl}}/courses/3
-
-### Проверить ошибку 400
-POST {{baseUrl}}/courses
-Content-Type: application/json
-
-{
-  "title": ""
-}
-
 ### ПЗ2: получить описание API
 GET {{baseUrl}}/api/v1
+
+### ПЗ2: получить все курсы
+GET {{baseUrl}}/api/v1/courses
 
 ### ПЗ2: получить курсы с фильтрами
 GET {{baseUrl}}/api/v1/courses?status=published&search=web
@@ -91,8 +58,9 @@ GET {{baseUrl}}/api/v1/courses?status=published&search=web
 ### ПЗ2: получить курс по ID
 GET {{baseUrl}}/api/v1/courses/1
 
-### ПЗ2: создать курс (на текущих данных он получит ID 5)
+### ПЗ2: создать курс
 POST {{baseUrl}}/api/v1/courses
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -100,11 +68,13 @@ Content-Type: application/json
   "description": "Расписание, оценки и посещаемость",
   "teacher": "Елена Волкова",
   "durationHours": 40,
-  "status": "draft"
+  "status": "draft",
+  "startDate": "2026-12-14T09:00:00.000Z"
 }
 
 ### ПЗ2: полностью заменить созданный курс
-PUT {{baseUrl}}/api/v1/courses/5
+PUT {{baseUrl}}/api/v1/courses/{{createdCourseId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -112,11 +82,13 @@ Content-Type: application/json
   "description": "Курсы, расписание и оценки",
   "teacher": "Елена Волкова",
   "durationHours": 44,
-  "status": "published"
+  "status": "published",
+  "startDate": "2026-12-15T09:00:00.000Z"
 }
 
 ### ПЗ2: изменить только описание курса
-PATCH {{baseUrl}}/api/v1/courses/5
+PATCH {{baseUrl}}/api/v1/courses/{{createdCourseId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -124,7 +96,20 @@ Content-Type: application/json
 }
 
 ### ПЗ2: удалить созданный курс
-DELETE {{baseUrl}}/api/v1/courses/5
+DELETE {{baseUrl}}/api/v1/courses/{{createdCourseId}}
+Authorization: Bearer {{token}}
+
+### ПЗ2: ошибка 404 после удаления курса
+GET {{baseUrl}}/api/v1/courses/{{createdCourseId}}
+
+### ПЗ2: ошибка 400 при неверных данных курса
+POST {{baseUrl}}/api/v1/courses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": ""
+}
 
 ### ПЗ2: список студентов и поиск
 GET {{baseUrl}}/api/v1/students?search=Алексей
@@ -132,8 +117,9 @@ GET {{baseUrl}}/api/v1/students?search=Алексей
 ### ПЗ2: получить студента по ID
 GET {{baseUrl}}/api/v1/students/1
 
-### ПЗ2: создать студента (при чистом запуске его ID будет 3)
+### ПЗ2: создать студента
 POST {{baseUrl}}/api/v1/students
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -143,7 +129,8 @@ Content-Type: application/json
 }
 
 ### ПЗ2: полностью заменить студента
-PUT {{baseUrl}}/api/v1/students/3
+PUT {{baseUrl}}/api/v1/students/{{createdStudentId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -153,7 +140,8 @@ Content-Type: application/json
 }
 
 ### ПЗ2: частично изменить группу студента
-PATCH {{baseUrl}}/api/v1/students/3
+PATCH {{baseUrl}}/api/v1/students/{{createdStudentId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -161,7 +149,8 @@ Content-Type: application/json
 }
 
 ### ПЗ2: удалить созданного студента
-DELETE {{baseUrl}}/api/v1/students/3
+DELETE {{baseUrl}}/api/v1/students/{{createdStudentId}}
+Authorization: Bearer {{token}}
 
 ### ПЗ2: список занятий, связанных с курсом 1
 GET {{baseUrl}}/api/v1/lessons?courseId=1
@@ -169,8 +158,9 @@ GET {{baseUrl}}/api/v1/lessons?courseId=1
 ### ПЗ2: получить занятие по ID
 GET {{baseUrl}}/api/v1/lessons/1
 
-### ПЗ2: создать занятие для курса 1 (при чистом запуске ID будет 3)
+### ПЗ2: создать занятие для курса 1
 POST {{baseUrl}}/api/v1/lessons
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -182,7 +172,8 @@ Content-Type: application/json
 }
 
 ### ПЗ2: полностью заменить занятие
-PUT {{baseUrl}}/api/v1/lessons/3
+PUT {{baseUrl}}/api/v1/lessons/{{createdLessonId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -194,7 +185,8 @@ Content-Type: application/json
 }
 
 ### ПЗ2: частично изменить длительность занятия
-PATCH {{baseUrl}}/api/v1/lessons/3
+PATCH {{baseUrl}}/api/v1/lessons/{{createdLessonId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -202,10 +194,12 @@ Content-Type: application/json
 }
 
 ### ПЗ2: удалить созданное занятие
-DELETE {{baseUrl}}/api/v1/lessons/3
+DELETE {{baseUrl}}/api/v1/lessons/{{createdLessonId}}
+Authorization: Bearer {{token}}
 
 ### ПЗ2: ошибка валидации обязательных полей
 POST {{baseUrl}}/api/v1/students
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {

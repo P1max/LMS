@@ -17,16 +17,16 @@ function formatDate(value) {
 }
 
 function renderErrorPage(res, status, message) {
-  return res.status(status).render('404', {
-    title: status === 404 ? 'Курс не найден' : 'Ошибка',
-    path: message,
+  return res.status(status).render('error', {
+    statusCode: status,
+    title: status === 404 ? 'Курс не найден' : 'Некорректный запрос',
+    message,
   });
 }
 
 function getPageData(req) {
   return {
     user: req.user,
-    authQuery: '?auth=1',
     formatDate,
     formConstraints: COURSE_CONSTRAINTS,
   };
@@ -84,7 +84,7 @@ function parseCourseId(rawId) {
 async function renderCourse(req, res) {
   const id = parseCourseId(req.params.id);
   if (!id) {
-    return renderErrorPage(res, 404, 'Указан некорректный идентификатор курса');
+    return renderErrorPage(res, 400, 'Указан некорректный идентификатор курса');
   }
 
   const course = await courseModel.getById(id);
@@ -110,10 +110,10 @@ function renderAddForm(req, res) {
 }
 
 function validateForm(body = {}) {
-  const durationInput =
-    typeof body.durationHours === 'string'
-      ? body.durationHours.trim()
-      : String(body.durationHours ?? '').trim();
+  const duration = body.durationHours;
+  const durationInput = typeof duration === 'number'
+    ? String(duration)
+    : normalizeText(duration);
   const normalizedDurationInput = durationInput.replace(',', '.');
   const validDurationFormat = /^\d+(?:[.,]\d+)?$/.test(durationInput);
   const status = body.status === undefined ? 'draft' : body.status;
@@ -219,14 +219,7 @@ async function addCourse(req, res) {
   }
 
   await courseModel.create(result.data);
-  return res.redirect('/?auth=1');
-}
-
-function renderLogin(req, res) {
-  return res.render('login', {
-    title: 'Авторизация',
-    returnTo: req.query.returnTo || '/',
-  });
+  return res.redirect(303, '/');
 }
 
 module.exports = {
@@ -234,6 +227,5 @@ module.exports = {
   renderCourse,
   renderAddForm,
   addCourse,
-  renderLogin,
   formatDate,
 };

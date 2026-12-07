@@ -4,13 +4,12 @@
   <div>
     <p class="eyebrow">Система управления обучением</p>
     <h1>Каталог курсов</h1>
-    <p>Список учебных курсов, загруженный из файла данных.</p>
+    <p>Список учебных курсов, загруженный из базы данных.</p>
   </div>
-  <a class="button button-primary" href="/add<%= authQuery %>">Добавить курс</a>
+  <a class="button button-primary" href="/add">Добавить курс</a>
 </section>
 
 <form class="filters" method="get" action="/">
-  <input type="hidden" name="auth" value="1" />
   <label>
     Поиск
     <input type="search" name="search" value="<%= filters.search %>" placeholder="Название или преподаватель" maxlength="<%= formConstraints.search.maxLength %>" />
@@ -50,7 +49,7 @@
           <div><dt>Преподаватель</dt><dd><%= course.teacher %></dd></div>
           <div><dt>Продолжительность</dt><dd><%= course.durationHours %> ч</dd></div>
         </dl>
-        <a class="card-link" href="/item/<%= course.id %><%= authQuery %>">Подробнее →</a>
+        <a class="card-link" href="/item/<%= course.id %>">Подробнее →</a>
       </article>
     <% }) %>
   </section>

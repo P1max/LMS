@@ -9,6 +9,21 @@ function parseId(value) {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+function isValidDate(value) {
+  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
+    return false;
+  }
+
+  const isoDate = value.trim().match(/^\d{4}-\d{2}-\d{2}(?=$|[T ])/);
+  if (!isoDate) {
+    return true;
+  }
+
+  // Date.parse rolls some invalid dates over to the following month.
+  const day = new Date(isoDate[0] + 'T00:00:00Z');
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === isoDate[0];
+}
+
 function validatePayload(body, schema, { requireAll = false } = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return 'Request body must be a JSON object';
@@ -19,7 +34,7 @@ function validatePayload(body, schema, { requireAll = false } = {}) {
     return 'Request body must contain at least one field';
   }
 
-  const unexpectedField = fields.find((field) => !schema[field]);
+  const unexpectedField = fields.find((field) => !Object.hasOwn(schema, field));
   if (unexpectedField) {
     return `Unexpected field "${unexpectedField}"`;
   }
@@ -36,6 +51,14 @@ function validatePayload(body, schema, { requireAll = false } = {}) {
 
   for (const [field, value] of Object.entries(body)) {
     const rules = schema[field];
+
+    if (value === null && rules.nullable) {
+      continue;
+    }
+
+    if (rules.type === 'date' && !isValidDate(value)) {
+      return `Field "${field}" must contain a valid date`;
+    }
 
     if (rules.type === 'string') {
       if (typeof value !== 'string' || value.trim() === '') {

@@ -9,12 +9,19 @@
   <body>
     <header class="site-header">
       <div class="container header-inner">
-        <a class="brand" href="/?auth=1">LMS Courses</a>
+        <a class="brand" href="/">LMS Courses</a>
         <nav class="navigation">
-          <a href="/?auth=1">Курсы</a>
-          <a href="/add?auth=1">Добавить курс</a>
+          <a href="/">Курсы</a>
+          <a href="/add">Добавить курс</a>
           <% if (user) { %>
-            <span class="user-badge"><%= user.name %></span>
+            <a href="/api-docs/">Swagger</a>
+            <% if (user.role === 'admin') { %>
+              <a href="/admin">Пользователи</a>
+            <% } %>
+            <span class="user-badge"><%= user.email %> · <%= user.role === 'admin' ? 'Администратор' : 'Студент' %></span>
+            <form method="post" action="/logout">
+              <button type="submit" class="button">Выйти</button>
+            </form>
           <% } %>
         </nav>
       </div>

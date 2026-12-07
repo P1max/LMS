@@ -1,0 +1,39 @@
+<%- include('partials/header', { title, user }) %>
+
+<section class="hero">
+  <div>
+    <h1>Пользователи</h1>
+    <p>Учётных записей: <%= users.length %></p>
+  </div>
+</section>
+
+<% if (users.length === 0) { %>
+  <section class="empty-state">
+    <p>Учётных записей пока нет.</p>
+  </section>
+<% } else { %>
+  <div class="form-card user-table-scroll" tabindex="0" role="region" aria-label="Список пользователей">
+    <table class="user-table">
+      <thead>
+        <tr>
+          <th scope="col">ID</th>
+          <th scope="col">Электронная почта</th>
+          <th scope="col">Роль</th>
+          <th scope="col">Дата регистрации</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% users.forEach((account) => { %>
+          <tr>
+            <td><%= account.id %></td>
+            <td class="user-email"><%= account.email %></td>
+            <td><%= account.role === 'admin' ? 'Администратор' : 'Студент' %></td>
+            <td><time datetime="<%= account.createdAt.toISOString() %>"><%= formatDate(account.createdAt) %></time></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+
+<%- include('partials/footer') %>

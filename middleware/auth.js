@@ -1,19 +1,43 @@
-const jwt = require('jsonwebtoken');
+'use strict';
+
+const { SESSION_COOKIE, readToken, readSession } = require('../services/sessionService');
+const { isSameOrigin } = require('./sameOrigin');
+
+function requirePageSession(req, res, next) {
+  const user = readSession(req);
+  if (!user) {
+    const returnTo = encodeURIComponent(req.method === 'GET' ? req.originalUrl : '/');
+    return res.redirect('/login?returnTo=' + returnTo);
+  }
+
+  req.user = user;
+  res.set('Cache-Control', 'no-store');
+  return next();
+}
 
 function authenticate(req, res, next) {
   const authorization = req.get('Authorization');
-  const [type, token] = authorization ? authorization.split(' ') : [];
+  const cookieSession = authorization === undefined;
+  const token = cookieSession
+    ? req.cookies?.[SESSION_COOKIE]
+    : authorization.match(/^Bearer (\S+)$/i)?.[1];
 
-  if (type !== 'Bearer' || !token) {
+  if (!token) {
     return res.status(401).json({ error: 'Authorization token is required' });
   }
 
-  try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
-    return next();
-  } catch (_error) {
+  const user = readToken(token);
+  if (!user) {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
+
+  if (cookieSession && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !isSameOrigin(req)) {
+    return res.status(403).json({ error: 'Request must originate from this site' });
+  }
+
+  req.user = user;
+  res.set('Cache-Control', 'no-store');
+  return next();
 }
 
 function isAdmin(req, res, next) {
@@ -24,4 +48,16 @@ function isAdmin(req, res, next) {
   return next();
 }
 
-module.exports = { authenticate, isAdmin };
+function requireAdminPage(req, res, next) {
+  if (req.user.role === 'admin') {
+    return next();
+  }
+
+  return res.status(403).render('error', {
+    statusCode: 403,
+    title: 'Доступ запрещён',
+    message: 'Эта страница доступна только администратору.',
+  });
+}
+
+module.exports = { authenticate, isAdmin, requirePageSession, requireAdminPage };

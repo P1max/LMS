@@ -2,7 +2,9 @@ const { Model } = require('sequelize');
 
 module.exports = (sequelize, DataTypes) => {
   class Course extends Model {
-    static associate() {}
+    static associate({ Lesson }) {
+      Course.hasMany(Lesson, { foreignKey: 'courseId' });
+    }
   }
 
   Course.init(
@@ -23,9 +25,9 @@ module.exports = (sequelize, DataTypes) => {
         validate: { notEmpty: true },
       },
       durationHours: {
-        type: DataTypes.INTEGER,
+        type: DataTypes.DOUBLE,
         allowNull: false,
-        validate: { min: 1 },
+        validate: { min: 0, max: 10000 },
       },
       status: {
         type: DataTypes.STRING,

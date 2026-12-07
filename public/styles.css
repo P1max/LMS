@@ -368,8 +368,8 @@ select:focus {
   text-align: center;
 }
 
-.login-card .button {
-  margin-top: 20px;
+.login-card label {
+  text-align: left;
 }
 
 .error-card {
@@ -422,4 +422,39 @@ code {
   .navigation {
     gap: 12px;
   }
+}
+
+.user-table-scroll {
+  overflow-x: auto;
+}
+
+.user-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.user-table th,
+.user-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #e1e7f0;
+  vertical-align: top;
+}
+
+.user-table th,
+.user-table time {
+  white-space: nowrap;
+}
+
+.user-table th {
+  color: #5d6b82;
+}
+
+.user-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.user-table .user-email {
+  min-width: 12rem;
+  overflow-wrap: anywhere;
 }

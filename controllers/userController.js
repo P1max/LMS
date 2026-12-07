@@ -18,17 +18,31 @@ async function getProfile(req, res, next) {
   }
 }
 
-async function getUsers(req, res, next) {
-  try {
-    const users = await User.findAll({
-      attributes: PUBLIC_USER_ATTRIBUTES,
-      order: [['id', 'ASC']],
-    });
-
-    return res.status(200).json({ count: users.length, data: users });
-  } catch (error) {
-    return next(error);
-  }
+function listUsers() {
+  return User.findAll({
+    attributes: PUBLIC_USER_ATTRIBUTES,
+    order: [['id', 'ASC']],
+  });
 }
 
-module.exports = { getProfile, getUsers };
+async function getUsers(_req, res) {
+  const users = await listUsers();
+  return res.status(200).json({ count: users.length, data: users });
+}
+
+const userDateFormat = new Intl.DateTimeFormat('ru-RU', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
+
+async function renderUsers(req, res) {
+  const users = await listUsers();
+  return res.render('users', {
+    title: 'Пользователи',
+    user: req.user,
+    users,
+    formatDate: (date) => userDateFormat.format(date),
+  });
+}
+
+module.exports = { getProfile, getUsers, renderUsers };

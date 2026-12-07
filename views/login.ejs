@@ -9,10 +9,22 @@
   <body>
     <main class="centered-page">
       <section class="form-card login-card">
-        <p class="eyebrow">Демонстрационный режим</p>
-        <h1>Требуется авторизация</h1>
-        <p>Для практического занятия авторизация имитируется параметром <code>auth=1</code>.</p>
-        <a class="button button-primary" href="/?auth=1">Войти</a>
+        <h1>Вход в LMS</h1>
+        <% if (error) { %>
+          <p class="alert" role="alert"><%= error %></p>
+        <% } %>
+        <form method="post" action="/login" class="course-form">
+          <input type="hidden" name="returnTo" value="<%= returnTo %>" />
+          <label>
+            Электронная почта
+            <input type="email" name="email" value="<%= email %>" autocomplete="username" maxlength="255" required />
+          </label>
+          <label>
+            Пароль
+            <input type="password" name="password" autocomplete="current-password" required />
+          </label>
+          <button type="submit" class="button button-primary">Войти</button>
+        </form>
       </section>
     </main>
   </body>
