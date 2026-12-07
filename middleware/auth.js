@@ -53,7 +53,7 @@ function requireAdminPage(req, res, next) {
     return next();
   }
 
-  return res.status(403).render('500', {
+  return res.status(403).render('error', {
     statusCode: 403,
     title: 'Доступ запрещён',
     message: 'Эта страница доступна только администратору.',

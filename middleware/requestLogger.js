@@ -39,7 +39,7 @@ async function requestLogger(req, res, next) {
     console.log(line.trimEnd());
     return next();
   } catch (error) {
-    if (req.method === 'GET' && req.path === '/styles.css') {
+    if (['GET', 'HEAD'].includes(req.method) && req.path === '/styles.css') {
       return next();
     }
 

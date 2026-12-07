@@ -48,6 +48,7 @@ const authErrors = {
 };
 const notFound = response('Запись не найдена', error);
 const tooLarge = response('Тело запроса превышает допустимый размер', error);
+const unsupportedFormat = response('Кодировка или способ сжатия запроса не поддерживаются', error);
 const serverErrors = {
   500: response('Внутренняя ошибка сервера', error),
   503: response('База данных временно недоступна', error),
@@ -76,7 +77,13 @@ function resourcePaths(resource) {
   }
 
   const updated = response('Запись обновлена', single);
-  const writeErrors = { 400: badRequest, 413: tooLarge, ...authErrors, ...serverErrors };
+  const writeErrors = {
+    400: badRequest,
+    413: tooLarge,
+    415: unsupportedFormat,
+    ...authErrors,
+    ...serverErrors,
+  };
   if (writeConflict) {
     writeErrors[409] = response(writeConflict, error);
   }

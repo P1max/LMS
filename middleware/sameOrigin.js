@@ -19,7 +19,7 @@ function requireSameOrigin(req, res, next) {
     return next();
   }
 
-  return res.status(403).render('500', {
+  return res.status(403).render('error', {
     statusCode: 403,
     title: 'Запрос отклонён',
     message: 'Откройте форму на сайте и повторите действие.',
