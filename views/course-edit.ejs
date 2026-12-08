@@ -8,39 +8,13 @@
     <div class="alert" role="alert"><%= error %></div>
   <% } %>
 
-  <% if (differences) { %>
-    <div class="alert course-conflict" role="alert">
-      <strong>Другой пользователь изменил курс</strong>
-      <p>Ваши правки остались в форме. Сравните их с данными в базе и выберите, какой вариант сохранить.</p>
-      <% if (differences.length) { %>
-        <dl>
-          <% for (const difference of differences) { %>
-            <div>
-              <dt><%= difference.name %></dt>
-              <dd><strong>Сейчас в базе:</strong> <%= difference.current %></dd>
-              <dd><strong>Ваш вариант:</strong> <%= difference.draft %></dd>
-            </div>
-          <% } %>
-        </dl>
-      <% } else { %>
-        <p>Значения в форме уже совпадают с текущими данными курса.</p>
-      <% } %>
-    </div>
-    <div class="course-actions">
-      <button class="button button-primary" type="submit" form="course-edit-form">Сохранить мой вариант</button>
-      <a class="button" href="/item/<%= course.id %>/edit">Оставить данные из базы</a>
-    </div>
-  <% } %>
-
-  <form id="course-edit-form" method="post" action="/item/<%= course.id %>/edit" class="course-form">
-    <input type="hidden" name="revision" value="<%= revision %>" />
+  <form method="post" action="/item/<%= course.id %>/edit" class="course-form">
+    <input type="hidden" name="editState" value="<%= editState %>" />
     <%- include('partials/course-fields', { form, formConstraints }) %>
-    <% if (!differences) { %>
-      <div class="course-actions">
-        <button class="button button-primary" type="submit">Сохранить изменения</button>
-        <a class="button" href="/item/<%= course.id %>/edit">Сбросить правки</a>
-      </div>
-    <% } %>
+    <div class="course-actions">
+      <button class="button button-primary" type="submit">Сохранить изменения</button>
+      <a class="button" href="/item/<%= course.id %>/edit">Сбросить правки</a>
+    </div>
   </form>
 </section>
 

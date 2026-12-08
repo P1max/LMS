@@ -1,5 +1,6 @@
 'use strict';
 
+const jwt = require('jsonwebtoken');
 const courseModel = require('../models/courseModel');
 const formConstraints = require('../config/courseConstraints.json');
 const validateForm = require('../utils/courseForm');
@@ -35,10 +36,71 @@ function invalidRevision(res) {
   return renderError(res, 400, 'Откройте форму заново', 'Версия курса отсутствует или указана неверно.');
 }
 
-function renderEditor(req, res, course, { form = course, revision = courseModel.revisionOf(course), status = 200, error = null, differences = null } = {}) {
-  return res.status(status).render('course-edit', {
-    user: req.user, title: 'Редактирование курса', course, form, revision, formConstraints, error, differences,
+function pickFields(course) {
+  return Object.fromEntries(Object.keys(fields).map((field) => [field, course[field]]));
+}
+
+const editTokenOptions = { algorithms: ['HS256'], audience: 'course-edit' };
+
+function signEditState(req, courseId, kind, state) {
+  return jwt.sign({ courseId, editorId: req.user.id, kind, state }, process.env.JWT_SECRET, {
+    algorithm: 'HS256', audience: editTokenOptions.audience, expiresIn: '1h',
   });
+}
+
+function readEditState(req, id, kind) {
+  try {
+    const token = jwt.verify(req.body?.editState, process.env.JWT_SECRET, editTokenOptions);
+    if (token.courseId === id && token.editorId === req.user.id && token.kind === kind) return token.state;
+  } catch (_error) {
+    return null;
+  }
+  return null;
+}
+
+function renderEditor(req, res, course, { form = course, editState, status = 200, error = null } = {}) {
+  return res.status(status).render('course-edit', {
+    user: req.user, title: 'Редактирование курса', course, form, formConstraints, error,
+    editState: editState ?? signEditState(req, course.id, 'edit', {
+      revision: courseModel.revisionOf(course), baseline: pickFields(course),
+    }),
+  });
+}
+
+function renderConflict(req, res, course, baseline, draft) {
+  const current = pickFields(course);
+  const merged = { ...current };
+  const conflicts = [];
+  const preserved = [];
+
+  for (const [field, name] of Object.entries(fields)) {
+    if (draft[field] === baseline[field] || draft[field] === current[field]) continue;
+    if (current[field] === baseline[field]) {
+      merged[field] = draft[field];
+      preserved.push(name);
+    } else {
+      conflicts.push({ field, name, current: current[field], draft: draft[field] });
+    }
+  }
+
+  return res.status(409).render('course-edit-conflict', {
+    title: 'Проверьте изменения', user: req.user, course, conflicts, preserved,
+    editState: signEditState(req, course.id, 'resolve', {
+      revision: courseModel.revisionOf(course), baseline: current, merged,
+      choices: Object.fromEntries(conflicts.map(({ field, draft: value }) => [field, value])),
+    }),
+  });
+}
+
+async function saveCandidate(req, res, id, state, data) {
+  const result = await courseModel.changeIfCurrent(id, state.revision, data);
+  if (result.status === 'missing') {
+    return missingCourse(res, 'Курс удалён другим пользователем. Изменения не сохранены.');
+  }
+  if (result.status === 'conflict') {
+    return renderConflict(req, res, result.course, state.baseline, data);
+  }
+  return res.redirect(303, '/item/' + id);
 }
 
 function renderDeleteConfirmation(req, res, course, { status = 200, error = null } = {}) {
@@ -56,29 +118,35 @@ async function renderEdit(req, res) {
 async function saveEdit(req, res) {
   const id = readId(req);
   if (!id) return missingCourse(res);
-  const revision = readRevision(req);
-  if (!revision) return invalidRevision(res);
+  const state = readEditState(req, id, 'edit');
+  if (!state) return invalidRevision(res);
 
   const { error, data, form } = validateForm(req.body);
   if (error) {
     const course = await courseModel.getById(id);
     return course
-      ? renderEditor(req, res, course, { form, revision, status: 400, error })
+      ? renderEditor(req, res, course, { form, editState: req.body.editState, status: 400, error })
       : missingCourse(res);
   }
 
-  const result = await courseModel.changeIfCurrent(id, revision, data);
-  if (result.status === 'missing') {
-    return missingCourse(res, 'Курс удалён другим пользователем. Изменения не сохранены.');
+  return saveCandidate(req, res, id, state, data);
+}
+
+async function resolveEdit(req, res) {
+  const id = readId(req);
+  if (!id) return missingCourse(res);
+  const state = readEditState(req, id, 'resolve');
+  if (!state) return invalidRevision(res);
+
+  const data = { ...state.merged };
+  for (const [field, draft] of Object.entries(state.choices)) {
+    const choice = req.body[field];
+    if (choice === 'draft') data[field] = draft;
+    else if (choice !== 'current') {
+      return renderError(res, 400, 'Выберите вариант', 'Укажите, какие значения сохранить.');
+    }
   }
-  if (result.status === 'conflict') {
-    const course = result.course;
-    const differences = Object.entries(fields)
-      .filter(([field]) => course[field] !== data[field])
-      .map(([field, name]) => ({ name, current: course[field], draft: data[field] }));
-    return renderEditor(req, res, course, { form, status: 409, differences });
-  }
-  return res.redirect(303, '/item/' + id);
+  return saveCandidate(req, res, id, state, data);
 }
 
 async function renderDelete(req, res) {
@@ -114,4 +182,4 @@ async function deleteCourse(req, res) {
   }
 }
 
-module.exports = { renderEdit, saveEdit, renderDelete, deleteCourse };
+module.exports = { renderEdit, saveEdit, resolveEdit, renderDelete, deleteCourse };

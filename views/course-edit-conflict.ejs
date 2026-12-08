@@ -1,0 +1,40 @@
+<%- include('partials/header', { title, user }) %>
+
+<a class="back-link" href="/item/<%= course.id %>">← Вернуться к курсу</a>
+<section class="form-card conflict-card" aria-labelledby="conflict-title">
+  <p class="eyebrow"><%= course.title %></p>
+  <h1 id="conflict-title"><%= title %></h1>
+  <% if (conflicts.length) { %>
+    <p>Другой администратор изменил те же поля. Выберите, какое значение оставить в каждом из них.</p>
+  <% } else { %>
+    <p>Курс обновился, пока форма была открыта. Пересекающихся правок нет, поэтому можно сохранить объединённые изменения.</p>
+  <% } %>
+  <% if (preserved.length) { %>
+    <p class="merge-note">Ваши правки без конфликтов сохранятся: <%= preserved.join(', ') %>.</p>
+  <% } %>
+
+  <form method="post" action="/item/<%= course.id %>/resolve">
+    <input type="hidden" name="editState" value="<%= editState %>" />
+    <% for (const conflict of conflicts) { %>
+      <fieldset class="conflict-field">
+        <legend><%= conflict.name %></legend>
+        <div class="conflict-options">
+          <label>
+            <input type="radio" name="<%= conflict.field %>" value="current" checked required />
+            <span><strong>Сейчас в базе</strong><span class="conflict-value"><%= conflict.current %></span></span>
+          </label>
+          <label>
+            <input type="radio" name="<%= conflict.field %>" value="draft" required />
+            <span><strong>Мой вариант</strong><span class="conflict-value"><%= conflict.draft %></span></span>
+          </label>
+        </div>
+      </fieldset>
+    <% } %>
+    <div class="course-actions">
+      <button class="button button-primary" type="submit">Сохранить выбранное</button>
+      <a class="button" href="/item/<%= course.id %>">Отменить мои правки</a>
+    </div>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

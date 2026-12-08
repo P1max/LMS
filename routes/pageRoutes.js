@@ -23,6 +23,7 @@ router.get('/item/:id', requirePageSession, renderCourse);
 router.get('/admin', requirePageSession, requireAdminPage, renderUsers);
 router.get('/item/:id/edit', requirePageSession, requireAdminPage, courseAdmin.renderEdit);
 router.post('/item/:id/edit', requirePageSession, requireAdminPage, requireSameOrigin, courseAdmin.saveEdit);
+router.post('/item/:id/resolve', requirePageSession, requireAdminPage, requireSameOrigin, courseAdmin.resolveEdit);
 router.get('/item/:id/delete', requirePageSession, requireAdminPage, courseAdmin.renderDelete);
 router.post('/item/:id/delete', requirePageSession, requireAdminPage, requireSameOrigin, courseAdmin.deleteCourse);
 router.get('/add', requirePageSession, renderAddForm);
