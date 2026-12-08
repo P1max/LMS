@@ -12,23 +12,37 @@ function api(request, token) {
       method, data, headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     const result = response.status() === 204 ? {} : await response.json();
-    expect(response.status(), `${method} ${path}: ${JSON.stringify(result)}`).toBe(status);
+    expect(response.status(), `${method} ${path}${result.error ? ': ' + result.error : ''}`).toBe(status);
     return result.data ?? result;
   };
 }
 
+async function readMail(email, subject) {
+  const mailbox = process.env.E2E_MAIL_ORIGIN;
+  let mail;
+  await expect.poll(async () => {
+    const response = await fetch(mailbox + '/api/v1/messages');
+    expect(response.ok).toBe(true);
+    const { messages } = await response.json();
+    mail = messages?.find((message) => message.Subject === subject &&
+      message.To.some(({ Address }) => Address === email));
+    return Boolean(mail);
+  }).toBe(true);
+  const response = await fetch(mailbox + '/view/' + mail.ID + '.txt');
+  expect(response.ok).toBe(true);
+  return response.text();
+}
+
+async function verificationCode(email, subject) {
+  const text = await readMail(email, subject);
+  const code = text.match(/Код подтверждения: (\d{6})/)?.[1];
+  expect(code).toMatch(/^\d{6}$/);
+  return code;
+}
+
 async function createStudent(publicApi, email) {
   await publicApi('POST', '/auth/registration-code', { email }, 202);
-  const mailbox = process.env.E2E_MAIL_ORIGIN;
-  let code;
-  await expect.poll(async () => {
-    const { messages } = await fetch(mailbox + '/api/v1/messages').then((response) => response.json());
-    const mail = messages?.find((message) => message.To.some(({ Address }) => Address === email));
-    if (!mail) return undefined;
-    const text = await fetch(mailbox + '/view/' + mail.ID + '.txt').then((response) => response.text());
-    code = text.match(/Код подтверждения: (\d{6})/)?.[1];
-    return code;
-  }).toMatch(/^\d{6}$/);
+  const code = await verificationCode(email, 'Код регистрации в Семестре');
   await publicApi('POST', '/auth/register', { email, password, code }, 201);
   return publicApi('POST', '/auth/login', { email, password });
 }
@@ -83,4 +97,4 @@ async function login(page, email, secret = password) {
   await expect(page.getByRole('link', { name: 'Неделя', exact: true })).toBeVisible();
 }
 
-module.exports = { api, createStudent, setupSchedule, login, monday, tuesday, at };
+module.exports = { api, createStudent, readMail, verificationCode, setupSchedule, login, monday, tuesday, at };
