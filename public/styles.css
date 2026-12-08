@@ -458,3 +458,12 @@ code {
   min-width: 12rem;
   overflow-wrap: anywhere;
 }
+
+.course-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.button-danger { border-color: #f0c6cb; background: #fff5f5; color: #a41f33; }
+.button-danger:hover { background: #ffe7ea; }
+.course-conflict { margin: 20px 0; }
+.course-conflict dl { display: grid; gap: 12px; padding: 0; }
+.course-conflict dl div { min-width: 0; padding: 12px; background: #fff; border-radius: 8px; }
+.course-conflict dt { font-weight: 700; }
+.course-conflict dd { margin: 5px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }

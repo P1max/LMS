@@ -14,6 +14,12 @@
     <div><dt>Создан</dt><dd><%= formatDate(course.createdAt) %></dd></div>
     <div><dt>Изменён</dt><dd><%= formatDate(course.updatedAt) %></dd></div>
   </dl>
+  <% if (user.role === 'admin') { %>
+    <div class="course-actions">
+      <a class="button button-primary" href="/item/<%= course.id %>/edit">Редактировать курс</a>
+      <a class="button button-danger" href="/item/<%= course.id %>/delete">Удалить курс</a>
+    </div>
+  <% } %>
 </article>
 
 <%- include('partials/footer') %>

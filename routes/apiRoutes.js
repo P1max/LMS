@@ -2,7 +2,7 @@
 
 const express = require('express');
 const { courseSchema, studentSchema, lessonSchema } = require('../config/apiSchemas');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, isAdmin } = require('../middleware/auth');
 const { validateResourceId, validateBody } = require('../middleware/apiValidation');
 const courseController = require('../controllers/apiCourseController');
 const studentController = require('../controllers/studentController');
@@ -28,12 +28,13 @@ router.post('/courses', authenticate, validateBody(courseSchema, requireAll), co
 router.put(
   '/courses/:id',
   authenticate,
+  isAdmin,
   courseId,
   validateBody(courseSchema, requireAll),
   courseController.updateCourse,
 );
-router.patch('/courses/:id', authenticate, courseId, validateBody(courseSchema), courseController.patchCourse);
-router.delete('/courses/:id', authenticate, courseId, courseController.deleteCourse);
+router.patch('/courses/:id', authenticate, isAdmin, courseId, validateBody(courseSchema), courseController.patchCourse);
+router.delete('/courses/:id', authenticate, isAdmin, courseId, courseController.deleteCourse);
 
 router.get('/students', studentController.getStudents);
 router.get('/students/:id', studentId, studentController.getStudentById);

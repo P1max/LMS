@@ -44,7 +44,7 @@ const badRequest = response('Некорректный запрос', error);
 const writeSecurity = [{ bearerAuth: [] }, { browserSession: [] }];
 const authErrors = {
   401: response('Требуется вход', error),
-  403: response('Запрос с cookie отправлен с другого сайта', error),
+  403: response('Недостаточно прав или запрос с cookie отправлен с другого сайта', error),
 };
 const notFound = response('Запись не найдена', error);
 const tooLarge = response('Тело запроса превышает допустимый размер', error);
@@ -124,6 +124,7 @@ function resourcePaths(resource) {
       put: {
         tags,
         summary: 'Полностью обновить запись',
+        ...(path === '/courses' && { description: 'Требуется роль администратора.' }),
         security: writeSecurity,
         requestBody: body(),
         responses: { 200: updated, 404: notFound, ...writeErrors },
@@ -131,6 +132,7 @@ function resourcePaths(resource) {
       patch: {
         tags,
         summary: 'Изменить переданные поля',
+        ...(path === '/courses' && { description: 'Требуется роль администратора.' }),
         security: writeSecurity,
         requestBody: body(true),
         responses: { 200: updated, 404: notFound, ...writeErrors },
@@ -138,6 +140,7 @@ function resourcePaths(resource) {
       delete: {
         tags,
         summary: 'Удалить запись',
+        ...(path === '/courses' && { description: 'Требуется роль администратора.' }),
         security: writeSecurity,
         responses: {
           204: { description: 'Запись удалена, тело ответа пустое' },
