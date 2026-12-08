@@ -11,54 +11,32 @@ import {
   useParams,
 } from 'react-router-dom';
 
-const courses = [
-  {
-    id: 1,
-    title: 'Основы веб-разработки',
-    description: 'HTML, CSS и первые интерактивные страницы.',
-    teacher: 'Анна Петрова',
-    durationHours: 36,
-    status: 'Опубликован',
-  },
-  {
-    id: 2,
-    title: 'Node.js и Express',
-    description: 'Серверные приложения и интерфейсы для клиентов.',
-    teacher: 'Иван Соколов',
-    durationHours: 48,
-    status: 'Черновик',
-  },
-  {
-    id: 3,
-    title: 'Основы баз данных',
-    description: 'Модели данных, запросы и связи между сущностями.',
-    teacher: 'Мария Орлова',
-    durationHours: 42,
-    status: 'Опубликован',
-  },
-];
+import { loadCourse, loadCourses, useCatalogRequest, useSession } from './lms.js';
+
+const demoMode = import.meta.env.MODE === 'demo';
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const session = useSession(demoMode);
 
   return (
+    // Общий макет выводит выбранную страницу через Outlet.
     <Routes>
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
-        <Route path="catalog" element={<CatalogPage />} />
-        <Route path="catalog/:id" element={<CoursePage />} />
+        <Route path="catalog" element={<CatalogPage demoMode={demoMode} />} />
+        <Route path="catalog/:id" element={<CoursePage demoMode={demoMode} />} />
         <Route path="about" element={<AboutPage />} />
         <Route
           path="login"
           element={
             <LoginPage
-              isAuthenticated={isAuthenticated}
-              onLogin={() => setIsAuthenticated(true)}
+              session={session}
+              demoMode={demoMode}
             />
           }
         />
-        <Route element={<RequireAuth isAuthenticated={isAuthenticated} />}>
-          <Route path="dashboard" element={<DashboardPage />} />
+        <Route element={<RequireAuth session={session} />}>
+          <Route path="dashboard" element={<DashboardPage session={session} demoMode={demoMode} />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
@@ -97,13 +75,17 @@ function HomePage() {
   );
 }
 
-function CatalogPage() {
+function CatalogPage({ demoMode }) {
+  const { data: courses, error } = useCatalogRequest(loadCourses, demoMode);
+  if (error) return <LoadMessage error={error} />;
+  if (courses === null) return <LoadMessage />;
   return (
     <section>
       <div className="section-heading">
         <div><p className="eyebrow">Обучение</p><h1>Каталог курсов</h1></div>
-        <span className="count-badge">{courses.length} курса</span>
+        <span className="count-badge">Курсов: {courses.length}</span>
       </div>
+      {courses.length === 0 && <p>В каталоге пока нет курсов.</p>}
       <div className="course-grid">
         {courses.map((course) => <CourseCard key={course.id} course={course} />)}
       </div>
@@ -114,7 +96,7 @@ function CatalogPage() {
 function CourseCard({ course }) {
   return (
     <article className="course-card panel">
-      <div className="card-topline"><span className="status-badge">{course.status}</span><span className="course-id">#{course.id}</span></div>
+      <div className="card-topline"><span className="status-badge">{courseStatuses[course.status] ?? course.status}</span><span className="course-id">#{course.id}</span></div>
       <h2>{course.title}</h2>
       <p>{course.description}</p>
       <dl className="course-meta">
@@ -126,11 +108,15 @@ function CourseCard({ course }) {
   );
 }
 
-function CoursePage() {
+function CoursePage({ demoMode }) {
   const { id } = useParams();
-  const course = courses.find((item) => item.id === Number(id));
+  return <CourseDetails key={id} id={id} demoMode={demoMode} />;
+}
 
-  if (!course) {
+function CourseDetails({ id, demoMode }) {
+  const { data: course, error } = useCatalogRequest(loadCourse, demoMode, id);
+
+  if (error?.status === 404 || error?.status === 400) {
     return (
       <section className="panel message-panel">
         <p className="eyebrow">Курс не найден</p>
@@ -141,6 +127,9 @@ function CoursePage() {
     );
   }
 
+  if (error) return <LoadMessage error={error} />;
+  if (course === null) return <LoadMessage />;
+
   return (
     <article className="panel detail-panel">
       <Link className="back-link" to="/catalog">← Все курсы</Link>
@@ -150,7 +139,7 @@ function CoursePage() {
       <div className="detail-grid">
         <div><span>Преподаватель</span><strong>{course.teacher}</strong></div>
         <div><span>Продолжительность</span><strong>{course.durationHours} часов</strong></div>
-        <div><span>Статус</span><strong>{course.status}</strong></div>
+        <div><span>Статус</span><strong>{courseStatuses[course.status] ?? course.status}</strong></div>
       </div>
     </article>
   );
@@ -167,46 +156,108 @@ function AboutPage() {
   );
 }
 
-function RequireAuth({ isAuthenticated }) {
+const courseStatuses = {
+  draft: 'Черновик',
+  published: 'Опубликован',
+  archived: 'В архиве',
+};
+
+function LoadMessage({ error }) {
+  return (
+    <section className="panel message-panel">
+      {error ? (
+        <p role="alert">{error.message} <Link className="text-link" to="/" reloadDocument>На главную</Link></p>
+      ) : <p role="status">Загрузка…</p>}
+    </section>
+  );
+}
+
+function RequireAuth({ session }) {
   const location = useLocation();
-  if (!isAuthenticated) {
+  if (session.loading || session.error) return <LoadMessage error={session.error} />;
+  if (!session.user) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
   return <Outlet />;
 }
 
-function LoginPage({ isAuthenticated, onLogin }) {
+function LoginPage({ session, demoMode }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const destination = location.state?.from?.pathname || '/dashboard';
+  const requested = location.state?.from;
+  const destination = requested?.pathname === '/dashboard'
+    ? { pathname: requested.pathname, search: requested.search, hash: requested.hash }
+    : '/dashboard';
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState(false);
 
-  if (isAuthenticated) {
-    return <Navigate to={destination} replace />;
-  }
+  if (session.loading) return <LoadMessage />;
+  if (session.user) return <Navigate to={destination} replace />;
 
-  function handleLogin() {
-    onLogin();
-    navigate(destination, { replace: true });
+  async function handleLogin(event) {
+    event.preventDefault();
+    const credentials = Object.fromEntries(new FormData(event.currentTarget));
+    setPending(true);
+    setError(null);
+    try {
+      await session.signIn(credentials);
+      navigate(destination, { replace: true });
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
     <section className="panel login-panel">
-      <p className="eyebrow">Демонстрационный вход</p>
+      <p className="eyebrow">{demoMode ? 'Демонстрационный вход' : 'Вход по почте'}</p>
       <h1>Вход в личный кабинет</h1>
-      <p>Кнопка имитирует успешную аутентификацию. После входа приложение вернёт вас на запрошенный защищённый маршрут.</p>
-      <button className="button" type="button" onClick={handleLogin}>Войти в демонстрационном режиме</button>
+      <form className="login-form" onSubmit={handleLogin}>
+        {demoMode ? (
+          <p>Кнопка имитирует вход. После нажатия откроется личный кабинет.</p>
+        ) : (
+          <>
+            <label>Электронная почта<input name="email" type="email" maxLength={254} autoComplete="username" required /></label>
+            <label>Пароль<input name="password" type="password" maxLength={72} autoComplete="current-password" required /></label>
+          </>
+        )}
+        {(error || session.error) && <p role="alert">{error ?? session.error.message}</p>}
+        <button className="button" type="submit" disabled={pending}>
+          {pending ? 'Выполняется вход…' : demoMode ? 'Войти в демонстрационном режиме' : 'Войти'}
+        </button>
+      </form>
     </section>
   );
 }
 
-function DashboardPage() {
+function DashboardPage({ session, demoMode }) {
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState(false);
+
+  async function handleLogout() {
+    setPending(true);
+    setError(null);
+    try {
+      await session.signOut();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <section className="panel content-panel">
       <p className="eyebrow">Защищённый маршрут</p>
       <h1>Личный кабинет</h1>
-      <p className="lead">Эта страница отображается после имитации входа.</p>
-      <p>Компонент маршрута проверяет состояние авторизации до отображения вложенной страницы.</p>
-      <Link className="text-link" to="/catalog">Перейти к курсам →</Link>
+      <p className="lead">{demoMode ? 'Демонстрационный сеанс' : session.user.email}</p>
+      {!demoMode && <p>Роль: {session.user.role === 'admin' ? 'Администратор' : 'Студент'}</p>}
+      {error && <p role="alert">{error}</p>}
+      <div className="dashboard-actions">
+        <Link className="text-link" to="/catalog">Перейти к курсам →</Link>
+        <button type="button" className="button" onClick={handleLogout} disabled={pending}>Выйти</button>
+      </div>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 'use strict';
 
 const { readCredentials, verifyCredentials } = require('../services/accountService');
-const { beginSession, endSession } = require('../services/sessionService');
+const { beginSession, endSession, readSession } = require('../services/sessionService');
 
 function safeReturnTo(value) {
   if (typeof value !== 'string' || !value.startsWith('/')) {
@@ -58,4 +58,30 @@ function signOut(req, res) {
   return res.redirect(303, '/login');
 }
 
-module.exports = { renderLogin, signIn, signOut };
+function getSession(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const session = readSession(req);
+  if (!session) return res.status(401).json({ error: 'Sign in required' });
+  const { id, email, role } = session;
+  return res.json({ user: { id, email, role } });
+}
+
+async function createSession(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const credentials = readCredentials(req.body);
+  if (!credentials.email || !credentials.password) {
+    return res.status(400).json({ error: 'Email and password are required' });
+  }
+
+  const user = await verifyCredentials(credentials);
+  if (!user) return res.status(401).json({ error: 'Invalid email or password' });
+  beginSession(req, res, user);
+  return res.json({ user });
+}
+
+function deleteSession(req, res) {
+  endSession(req, res);
+  return res.status(204).end();
+}
+
+module.exports = { renderLogin, signIn, signOut, getSession, createSession, deleteSession };
