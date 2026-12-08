@@ -4,9 +4,9 @@ const express = require('express');
 const { courseSchema, studentSchema, lessonSchema } = require('../config/apiSchemas');
 const { authenticate, isAdmin } = require('../middleware/auth');
 const { validateResourceId, validateBody } = require('../middleware/apiValidation');
-const courseController = require('../controllers/apiCourseController');
-const studentController = require('../controllers/studentController');
-const lessonController = require('../controllers/lessonController');
+const courseController = require('../controllers/api/apiCourseController');
+const studentController = require('../controllers/api/studentController');
+const lessonController = require('../controllers/api/lessonController');
 
 const router = express.Router();
 const courseId = validateResourceId('Course');

@@ -1,7 +1,7 @@
-const bcrypt = require('bcrypt');
-const { User } = require('../models');
-const { readCredentials, publicUser, verifyCredentials } = require('../services/accountService');
-const { issueToken } = require('../services/sessionService');
+const { hashPassword } = require('../../services/auth/passwordService');
+const { User } = require('../../models');
+const { readCredentials, publicUser, verifyCredentials } = require('../../services/auth/accountService');
+const { issueToken } = require('../../services/auth/sessionService');
 
 async function register(req, res, next) {
   const { email, password } = readCredentials(req.body);
@@ -16,7 +16,7 @@ async function register(req, res, next) {
       return res.status(409).json({ error: 'Email already registered' });
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await hashPassword(email, password);
     const user = await User.create({ email, passwordHash, role: 'student' });
 
     return res.status(201).json({ data: publicUser(user) });

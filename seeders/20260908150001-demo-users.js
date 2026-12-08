@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const { hashPassword } = require('../services/auth/passwordService');
 
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
@@ -13,7 +13,7 @@ module.exports = {
     }
 
     const now = new Date();
-    const passwordHash = await bcrypt.hash('Admin123!', 10);
+    const passwordHash = await hashPassword('admin@lms.local', 'Admin123!');
 
     await queryInterface.bulkInsert('Users', [
       {

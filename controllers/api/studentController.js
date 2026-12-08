@@ -1,6 +1,6 @@
 'use strict';
 
-const studentModel = require('../models/studentModel');
+const studentModel = require('../../models/studentModel');
 
 async function getStudents(req, res) {
   const { group, search } = req.query;

@@ -1,7 +1,7 @@
 'use strict';
 
-const courseModel = require('../models/courseModel');
-const { courseSchema } = require('../config/apiSchemas');
+const courseModel = require('../../models/courseModel');
+const { courseSchema } = require('../../config/apiSchemas');
 
 async function getCourses(req, res) {
   const { status, search } = req.query;

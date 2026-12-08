@@ -3,15 +3,15 @@
 const express = require('express');
 const { requirePageSession, requireAdminPage } = require('../middleware/auth');
 const { requireSameOrigin } = require('../middleware/sameOrigin');
-const { renderLogin, signIn, signOut } = require('../controllers/sessionController');
+const { renderLogin, signIn, signOut } = require('../controllers/pages/sessionController');
 const { renderUsers } = require('../controllers/userController');
-const courseAdmin = require('../controllers/courseAdminController');
+const courseAdmin = require('../controllers/pages/courseAdminController');
 const {
   renderHome,
   renderCourse,
   renderAddForm,
   addCourse,
-} = require('../controllers/pageController');
+} = require('../controllers/pages/pageController');
 
 const router = express.Router();
 

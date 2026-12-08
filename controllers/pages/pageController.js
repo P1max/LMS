@@ -1,10 +1,10 @@
 'use strict';
 
-const courseModel = require('../models/courseModel');
-const COURSE_CONSTRAINTS = require('../config/courseConstraints.json');
-const validateSearchQuery = require('../utils/searchQuery');
-const validateStatusQuery = require('../utils/validateStatusQuery');
-const validateForm = require('../utils/courseForm');
+const courseModel = require('../../models/courseModel');
+const COURSE_CONSTRAINTS = require('../../config/courseConstraints.json');
+const validateSearchQuery = require('../../utils/searchQuery');
+const validateStatusQuery = require('../../utils/validateStatusQuery');
+const validateForm = require('../../utils/courseForm');
 
 function formatDate(value) {
   return new Intl.DateTimeFormat('ru-RU', {
@@ -18,6 +18,7 @@ function renderErrorPage(res, status, message) {
     statusCode: status,
     title: status === 404 ? 'Курс не найден' : 'Некорректный запрос',
     message,
+    actionLabel: 'К списку курсов',
   });
 }
 
@@ -81,13 +82,13 @@ function parseCourseId(rawId) {
 async function renderCourse(req, res) {
   const id = parseCourseId(req.params.id);
   if (!id) {
-    return renderErrorPage(res, 400, 'Указан некорректный идентификатор курса');
+    return renderErrorPage(res, 400, 'Не удалось открыть курс по этой ссылке. Выберите курс в каталоге.');
   }
 
   const course = await courseModel.getById(id);
 
   if (!course) {
-    return renderErrorPage(res, 404, `Курс с идентификатором ${req.params.id} не найден`);
+    return renderErrorPage(res, 404, 'Этот курс больше недоступен. Выберите другой курс в каталоге.');
   }
 
   return res.render('item', {
