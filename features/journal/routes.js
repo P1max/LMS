@@ -6,6 +6,7 @@ const { validId, fail, rows, academicWrite, asAdmin } = require('../academic/sto
 const { requireRoom, roomLabel, meetingEnd } = require('../facilities/store');
 const { meetingFields, checkConflict, createMeetings, storedOverlaps, conflictMessage } = require('./meetingStore');
 const { notifyJournal, notifySchedule } = require('../notifications/store');
+const { queueRescheduleMail } = require('../notifications/scheduleMail');
 
 const { studentSchedulePredicate, dashboardForStudent, calendarForStudent } = require('./studentSchedule');
 const { scheduleCalendar } = require('./calendar');
@@ -156,6 +157,7 @@ router.put('/meetings/:meetingId', async (req, res) => {
       WHERE id = :id RETURNING id`, draft, transaction);
     const changedScope = current.subgroup === null || subgroup === null ? { ...current, subgroup: null } : current;
     await notifySchedule(changedScope, 'rescheduled', transaction, subgroup);
+    await queueRescheduleMail(current, draft, transaction);
     return updated;
   });
   return res.json({ data: meeting });
@@ -172,7 +174,7 @@ async function prepareMove(meetingId, destination, user, transaction) {
   const draft = { ...current, roomId: room.id, room: room.label, startsAt };
   const preview = createHmac('sha256', process.env.JWT_SECRET)
     .update(JSON.stringify(['week-move', user.id, user.sessionVersion, current, room.id, startsAt])).digest();
-  return { draft, preview };
+  return { current, draft, preview };
 }
 
 router.post('/meetings/:meetingId/move/preview', async (req, res) => {
@@ -193,12 +195,13 @@ router.put('/meetings/:meetingId/move', async (req, res) => {
   requireAdmin(req.user);
   if (typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)) fail(400, 'Сначала проверьте перенос');
   const data = await asAdmin(req.user, async (transaction) => {
-    const { draft, preview } = await prepareMove(req.params.meetingId, req.body?.startsAt, req.user, transaction);
+    const { current, draft, preview } = await prepareMove(req.params.meetingId, req.body?.startsAt, req.user, transaction);
     if (!timingSafeEqual(preview, Buffer.from(expected, 'hex'))) fail(409, 'Пара изменилась. Проверьте перенос ещё раз');
     await checkConflict(draft, transaction);
     const [updated] = await rows(`UPDATE "ClassMeetings" SET "startsAt" = :startsAt, "roomId" = :roomId, room = :room
       WHERE id = :id RETURNING id, "startsAt"`, draft, transaction);
     await notifySchedule(draft, 'rescheduled', transaction);
+    await queueRescheduleMail(current, draft, transaction);
     return updated;
   });
   res.json({ data });

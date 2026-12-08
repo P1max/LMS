@@ -4,6 +4,19 @@ const { api, setupSchedule, login, monday, tuesday, at } = require('./fixtures')
 const weekPath = '/journal/schedule/week?week=' + monday;
 let data;
 
+async function scheduleMail() {
+  const response = await fetch(process.env.E2E_MAIL_ORIGIN + '/api/v1/messages');
+  expect(response.ok).toBe(true);
+  const { messages } = await response.json();
+  return (messages || []).filter(({ Subject }) => Subject === 'Семестр · Перенос занятия');
+}
+
+async function mailBody(id) {
+  const response = await fetch(process.env.E2E_MAIL_ORIGIN + '/view/' + id + '.txt');
+  expect(response.ok).toBe(true);
+  return response.text();
+}
+
 test.beforeAll(async ({ request }) => {
   data = await setupSchedule(request);
 });
@@ -64,6 +77,9 @@ test('перенос требует подтверждения и повторн
   const meetingPath = '/journal/meetings/' + primary.id;
   const move = meetingPath + '/move';
   const current = '2027-03-01T06:00:00.000Z';
+  await adminApi('PUT', `/academic/groups/${data.group.id}`, {
+    name: data.group.name, leaderId: firstStudent.user.id,
+  });
 
   await api(request, teacher.token)('PUT', meetingPath + '/records/' + firstStudent.user.id, { attendance: 'present', grade: 9 });
   const preview = await adminApi('POST', move + '/preview', { startsAt: at('10:00', tuesday) });
@@ -98,6 +114,7 @@ test('перенос требует подтверждения и повторн
   await expect(confirm).toBeVisible();
   await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click();
   expect((await adminApi('GET', meetingPath)).startsAt).toBe(current);
+  expect(await scheduleMail()).toHaveLength(0);
 
   await card.click();
   await next.fill(at('10:20', tuesday));
@@ -107,6 +124,12 @@ test('перенос требует подтверждения и повторн
   const records = await api(request, teacher.token)('GET', meetingPath + '/records');
   expect(records.records[0].grade).toBe(9);
   expect(records.meeting).toMatchObject({ roomId: data.room.id, durationMinutes: 90, subgroup: 1 });
+  await expect.poll(scheduleMail).toHaveLength(1);
+  const [message] = await scheduleMail();
+  expect(message.To.map(({ Address }) => Address)).toEqual([firstStudent.user.email]);
+  const body = await mailBody(message.ID);
+  expect(body).toContain('Было: 01.03.2027, 09:00, Главный корпус / 302 · подгруппа 1');
+  expect(body).toContain('Стало: 02.03.2027, 10:20, Главный корпус / 302 · подгруппа 1');
   await page.screenshot({ path: testInfo.outputPath('schedule-desktop.png') });
 });
 
@@ -192,4 +215,25 @@ test('основные разделы помещаются на экране ш�
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true);
   }
+});
+
+test('смена аудитории через журнал отправляет старосте одно письмо', async ({ request }) => {
+  const admin = api(request, data.adminToken);
+  await admin('PUT', `/academic/groups/${data.group.id}`, {
+    name: data.group.name, leaderId: data.firstStudent.user.id,
+  });
+  const path = `/journal/meetings/${data.general.id}`;
+  const { title, startsAt, durationMinutes, subgroup } = await admin('GET', path);
+  const before = new Set((await scheduleMail()).map(({ ID }) => ID));
+  const changes = { title, startsAt, durationMinutes, subgroup, roomId: data.otherRoom.id };
+
+  await admin('PUT', path, changes);
+  await admin('PUT', path, changes);
+  const newMessages = async () => (await scheduleMail()).filter(({ ID }) => !before.has(ID));
+  await expect.poll(newMessages).toHaveLength(1);
+  const [message] = await newMessages();
+  expect(message.To.map(({ Address }) => Address)).toEqual([data.firstStudent.user.email]);
+  const body = await mailBody(message.ID);
+  expect(body).toContain('Было: 01.03.2027, 12:00, Главный корпус / 302');
+  expect(body).toContain('Стало: 01.03.2027, 12:00, Главный корпус / 417');
 });

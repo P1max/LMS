@@ -29,4 +29,4 @@ function sendMail(email, subject, text) {
   return transport.sendMail({ from: SMTP_FROM, to: { address: email, name: '' }, subject, text });
 }
 
-module.exports = { checkMailConfig, requireMail, sendMail };
+module.exports = { checkMailConfig, mailConfigured: Boolean(transport), requireMail, sendMail };

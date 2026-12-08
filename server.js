@@ -12,6 +12,7 @@ const academicRoutes = require('./features/academic/routes');
 const { publishedCourses } = require('./features/learning/catalog');
 const requestLogger = require('./middleware/requestLogger');
 const notificationRoutes = require('./features/notifications/routes');
+const { startScheduleMailWorker } = require('./features/notifications/scheduleMail');
 const userRoutes = require('./routes/userRoutes');
 const mongoCourseRoutes = require('./mongo/routes/courseRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
@@ -116,6 +117,7 @@ async function startServer() {
     }
 
     server.listen(PORT, () => {
+      startScheduleMailWorker();
       console.log(`Server is running at http://localhost:${PORT}`);
     });
   } catch (error) {
