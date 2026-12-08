@@ -13,30 +13,20 @@ import {
 
 import { loadCourse, loadCourses, useCatalogRequest, useSession } from './lms.js';
 
-const demoMode = import.meta.env.MODE === 'demo';
-
 function App() {
-  const session = useSession(demoMode);
+  const session = useSession();
 
   return (
     // Общий макет выводит выбранную страницу через Outlet.
     <Routes>
       <Route element={<MainLayout />}>
         <Route index element={<HomePage />} />
-        <Route path="catalog" element={<CatalogPage demoMode={demoMode} />} />
-        <Route path="catalog/:id" element={<CoursePage demoMode={demoMode} />} />
+        <Route path="catalog" element={<CatalogPage />} />
+        <Route path="catalog/:id" element={<CoursePage />} />
         <Route path="about" element={<AboutPage />} />
-        <Route
-          path="login"
-          element={
-            <LoginPage
-              session={session}
-              demoMode={demoMode}
-            />
-          }
-        />
+        <Route path="login" element={<LoginPage session={session} />} />
         <Route element={<RequireAuth session={session} />}>
-          <Route path="dashboard" element={<DashboardPage session={session} demoMode={demoMode} />} />
+          <Route path="dashboard" element={<DashboardPage session={session} />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
@@ -75,8 +65,8 @@ function HomePage() {
   );
 }
 
-function CatalogPage({ demoMode }) {
-  const { data: courses, error } = useCatalogRequest(loadCourses, demoMode);
+function CatalogPage() {
+  const { data: courses, error } = useCatalogRequest(loadCourses);
   if (error) return <LoadMessage error={error} />;
   if (courses === null) return <LoadMessage />;
   return (
@@ -108,13 +98,13 @@ function CourseCard({ course }) {
   );
 }
 
-function CoursePage({ demoMode }) {
+function CoursePage() {
   const { id } = useParams();
-  return <CourseDetails key={id} id={id} demoMode={demoMode} />;
+  return <CourseDetails key={id} id={id} />;
 }
 
-function CourseDetails({ id, demoMode }) {
-  const { data: course, error } = useCatalogRequest(loadCourse, demoMode, id);
+function CourseDetails({ id }) {
+  const { data: course, error } = useCatalogRequest(loadCourse, id);
 
   if (error?.status === 404 || error?.status === 400) {
     return (
@@ -181,7 +171,7 @@ function RequireAuth({ session }) {
   return <Outlet />;
 }
 
-function LoginPage({ session, demoMode }) {
+function LoginPage({ session }) {
   const navigate = useNavigate();
   const location = useLocation();
   const requested = location.state?.from;
@@ -211,27 +201,21 @@ function LoginPage({ session, demoMode }) {
 
   return (
     <section className="panel login-panel">
-      <p className="eyebrow">{demoMode ? 'Демонстрационный вход' : 'Вход по почте'}</p>
+      <p className="eyebrow">Вход по почте</p>
       <h1>Вход в личный кабинет</h1>
       <form className="login-form" onSubmit={handleLogin}>
-        {demoMode ? (
-          <p>Кнопка имитирует вход. После нажатия откроется личный кабинет.</p>
-        ) : (
-          <>
-            <label>Электронная почта<input name="email" type="email" maxLength={254} autoComplete="username" required /></label>
-            <label>Пароль<input name="password" type="password" maxLength={72} autoComplete="current-password" required /></label>
-          </>
-        )}
+        <label>Электронная почта<input name="email" type="email" maxLength={254} autoComplete="username" required /></label>
+        <label>Пароль<input name="password" type="password" maxLength={72} autoComplete="current-password" required /></label>
         {(error || session.error) && <p role="alert">{error ?? session.error.message}</p>}
         <button className="button" type="submit" disabled={pending}>
-          {pending ? 'Выполняется вход…' : demoMode ? 'Войти в демонстрационном режиме' : 'Войти'}
+          {pending ? 'Выполняется вход…' : 'Войти'}
         </button>
       </form>
     </section>
   );
 }
 
-function DashboardPage({ session, demoMode }) {
+function DashboardPage({ session }) {
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
 
@@ -251,8 +235,8 @@ function DashboardPage({ session, demoMode }) {
     <section className="panel content-panel">
       <p className="eyebrow">Защищённый маршрут</p>
       <h1>Личный кабинет</h1>
-      <p className="lead">{demoMode ? 'Демонстрационный сеанс' : session.user.email}</p>
-      {!demoMode && <p>Роль: {session.user.role === 'admin' ? 'Администратор' : 'Студент'}</p>}
+      <p className="lead">{session.user.email}</p>
+      <p>Роль: {session.user.role === 'admin' ? 'Администратор' : 'Студент'}</p>
       {error && <p role="alert">{error}</p>}
       <div className="dashboard-actions">
         <Link className="text-link" to="/catalog">Перейти к курсам →</Link>

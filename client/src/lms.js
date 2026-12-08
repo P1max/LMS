@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { demoCourses } from './demoCourses.js';
 
 async function request(path, options) {
   let response;
@@ -20,25 +19,19 @@ async function request(path, options) {
   return response.json();
 }
 
-export async function loadCourses(demoMode, _id, signal) {
-  if (demoMode) return demoCourses;
+export async function loadCourses(signal) {
   return (await request('/api/v1/courses', { signal })).data;
 }
 
-export async function loadCourse(demoMode, id, signal) {
-  if (!demoMode) {
-    return (await request('/api/v1/courses/' + encodeURIComponent(id), { signal })).data;
-  }
-  const course = demoCourses.find((item) => item.id === Number(id));
-  if (!course) throw Object.assign(new Error('Курс не найден.'), { status: 404 });
-  return course;
+export async function loadCourse(signal, id) {
+  return (await request('/api/v1/courses/' + encodeURIComponent(id), { signal })).data;
 }
 
-export function useCatalogRequest(load, demoMode, id) {
+export function useCatalogRequest(load, id) {
   const [result, setResult] = useState({ data: null, error: null });
   useEffect(() => {
     const controller = new AbortController();
-    load(demoMode, id, controller.signal).then(
+    load(controller.signal, id).then(
       (data) => {
         if (!controller.signal.aborted) setResult({ data, error: null });
       },
@@ -47,17 +40,16 @@ export function useCatalogRequest(load, demoMode, id) {
       },
     );
     return () => controller.abort();
-  }, [load, demoMode, id]);
+  }, [load, id]);
   return result;
 }
 
 const sessionPath = '/auth/session';
 const anonymous = { user: null, error: null, loading: false };
 
-export function useSession(demoMode) {
-  const [session, setSession] = useState({ ...anonymous, loading: !demoMode });
+export function useSession() {
+  const [session, setSession] = useState({ ...anonymous, loading: true });
   useEffect(() => {
-    if (demoMode) return;
     const controller = new AbortController();
     request(sessionPath, { signal: controller.signal }).then(
       ({ user }) => {
@@ -70,13 +62,9 @@ export function useSession(demoMode) {
       },
     );
     return () => controller.abort();
-  }, [demoMode]);
+  }, []);
 
   async function signIn(credentials) {
-    if (demoMode) {
-      setSession({ ...anonymous, user: { role: 'student' } });
-      return;
-    }
     try {
       const { user } = await request(sessionPath, {
         method: 'POST',
@@ -92,7 +80,7 @@ export function useSession(demoMode) {
   }
 
   async function signOut() {
-    if (!demoMode) await request(sessionPath, { method: 'DELETE' });
+    await request(sessionPath, { method: 'DELETE' });
     setSession(anonymous);
   }
 
