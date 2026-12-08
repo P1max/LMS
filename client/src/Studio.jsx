@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getApiError, getData, login } from './api.js';
 import Planning from './features/planning/Planning.jsx';
@@ -7,7 +7,9 @@ import Facilities from './features/facilities/Facilities.jsx';
 import AcademicAdmin from './features/academic/AcademicAdmin.jsx';
 import CourseManagement from './features/management/CourseManagement.jsx';
 import { Discussions, DiscussionRoom } from './features/discussions/Discussions.jsx';
-import { Journal, MeetingJournal, Schedule } from './features/journal/Journal.jsx';
+import Journal from './features/journal/Journal.jsx';
+import MeetingJournal from './features/journal/MeetingJournal.jsx';
+import StudentSchedule from './features/student/StudentSchedule.jsx';
 import { Materials, MaterialsProgram, MaterialsEditor } from './features/materials/Materials.jsx';
 import { Notifications, NotificationsLink, NotificationsProvider } from './features/notifications/Notifications.jsx';
 import Profile, { Avatar, useAvatar } from './features/profile/Profile.jsx';
@@ -84,7 +86,6 @@ export default function Studio() {
   const [passwordUpdated, setPasswordUpdated] = useState(false);
 
   const accountId = account?.id;
-  const navigation = useRef(null);
   const avatar = useAvatar(accountId, account?.avatarVersion);
 
   useEffect(() => {
@@ -93,16 +94,6 @@ export default function Studio() {
   const profileLoading = !!accountId && accountId !== verifiedAccountId;
   const canEditMaterials = account?.role === 'admin' || account?.role === 'teacher';
   const canOpenJournal = account?.role === 'admin' || account?.role === 'teacher' || account?.isGroupLeader;
-
-  useEffect(() => {
-    const menu = navigation.current;
-    const active = menu?.querySelector('[aria-current="page"]');
-    if (!active || menu.scrollWidth <= menu.clientWidth) return;
-    const bounds = menu.getBoundingClientRect();
-    const link = active.getBoundingClientRect();
-    if (link.right > bounds.right - 5) menu.scrollLeft += link.right - bounds.right + 5;
-    if (link.left < bounds.left + 5) menu.scrollLeft -= bounds.left - link.left + 5;
-  }, [location.pathname, accountId, canOpenJournal, canEditMaterials]);
 
   useEffect(() => {
     if (!accountId) return;
@@ -172,7 +163,7 @@ export default function Studio() {
         <a className="studio-skip" href="#studio-content">К основному содержанию</a>
         <header className="studio-top">
           <Link className="studio-brand" to="/"><span className="studio-mark" aria-hidden="true"><i /><i /><i /></span>Семестр</Link>
-          <nav ref={navigation} aria-label="Главное меню">
+          <nav aria-label="Главное меню">
             {account?.role === 'student' && <NavLink to="/student">Мой кабинет</NavLink>}
             {account && <NavLink to="/schedule/week">Неделя</NavLink>}
             <NavLink end to="/catalog">Каталог</NavLink>
@@ -205,7 +196,7 @@ export default function Studio() {
             <Route path="/profile" element={profileLoading ? loadingView : account ? <Profile key={account.id}
               account={account} avatar={avatar} onPasswordChanged={passwordChanged} onUpdate={(changes) => setAccount((current) => current && { ...current, ...changes })} />
               : <Navigate to="/login" state={{ next: '/profile' }} replace />} />
-            <Route path="/schedule" element={account?.role === 'student' ? <Schedule account={account} /> : <Navigate to="/login" replace />} />
+            <Route path="/schedule" element={account?.role === 'student' ? <StudentSchedule account={account} /> : <Navigate to="/login" replace />} />
             <Route path="/schedule/week" element={profileLoading ? loadingView : account ? <Timetable key={account.id} account={account} />
               : <Navigate to="/login" state={{ next: location.pathname + location.search }} replace />} />
             <Route path="/notifications" element={profileLoading ? loadingView : account?.role === 'student'

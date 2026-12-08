@@ -4,6 +4,18 @@ const minuteMs = 60_000;
 const dayStart = 'T00:00:00Z';
 export const dateFromDay = (day) => new Date(day + dayStart);
 export const addDays = (day, amount) => new Date(+dateFromDay(day) + amount * 86_400_000).toISOString().slice(0, 10);
+export function weekAnchor(day) {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day < '1900-01-01' || day > '9998-12-31') return day;
+  const date = dateFromDay(day);
+  if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== day) return day;
+  return addDays(day, -((date.getUTCDay() + 6) % 7));
+}
+
+export function canOpenMeetingJournal(account, meeting) {
+  return account.role === 'admin' || (account.role === 'teacher' && account.id === meeting.teacherId) ||
+    (account.isGroupLeader && account.groupId === meeting.groupId);
+}
+
 export const clock = (minute) => [Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, '0')).join(':');
 const minuteOf = (local) => Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
 

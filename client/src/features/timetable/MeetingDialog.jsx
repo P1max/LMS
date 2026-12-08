@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getApiError, saveData } from '../../api.js';
 import { campusInputDate } from '../facilities/time.js';
+import { canOpenMeetingJournal } from './week.js';
 
 export default function MeetingDialog({ selection, account, zone, onClose, onMoved }) {
   const { meeting, destination } = selection;
@@ -12,8 +13,6 @@ export default function MeetingDialog({ selection, account, zone, onClose, onMov
   const [busy, setBusy] = useState(false);
   const dialog = useRef(null);
   const canMove = account.role === 'admin' && !meeting.cancelledAt;
-  const canOpenJournal = account.role !== 'student' ||
-    (account.isGroupLeader && account.groupId === meeting.groupId);
   const path = `/journal/meetings/${meeting.id}/move`;
 
   useEffect(() => {
@@ -84,6 +83,6 @@ export default function MeetingDialog({ selection, account, zone, onClose, onMov
           : <button type="submit" className="studio-outline" disabled={busy || !next || current === next}>Проверить перенос</button>}
       </div>
     </form>}
-    {canOpenJournal && <Link className="week-journal-link" to={`/journal/${meeting.id}`}>Открыть журнал пары</Link>}
+    {canOpenMeetingJournal(account, meeting) && <Link className="week-journal-link" to={`/journal/${meeting.id}`}>Открыть журнал пары</Link>}
   </dialog>;
 }

@@ -237,3 +237,81 @@ test('смена аудитории через журнал отправляет
   expect(body).toContain('Было: 01.03.2027, 12:00, Главный корпус / 302');
   expect(body).toContain('Стало: 01.03.2027, 12:00, Главный корпус / 417');
 });
+
+test('дневное расписание ведёт в журнал, а личные отметки фильтруются по курсу и датам', async ({ browser, request }, testInfo) => {
+  const admin = api(request, data.adminToken);
+  const { firstStudent, secondStudent, teacher, general, group } = data;
+  await admin('PUT', `/academic/groups/${group.id}`, { name: group.name, leaderId: firstStudent.user.id });
+  const recordPath = `/journal/meetings/${general.id}/records/${secondStudent.user.id}`;
+  await api(request, firstStudent.token)('PUT', recordPath, { attendance: 'absent', grade: 9 }, 403);
+
+  const leaderPage = await browser.newPage({ viewport: { width: 320, height: 760 } });
+  const teacherPage = await browser.newPage();
+  const studentPage = await browser.newPage({ viewport: { width: 320, height: 760 } });
+  try {
+    await Promise.all([
+      login(leaderPage, firstStudent.user.email),
+      login(teacherPage, teacher.user.email),
+      login(studentPage, secondStudent.user.email),
+    ]);
+    const weekPath = `/schedule/week?week=${monday}`;
+    await Promise.all([leaderPage.goto(weekPath), teacherPage.goto(weekPath), studentPage.goto(weekPath)]);
+    const menu = studentPage.getByRole('navigation', { name: 'Главное меню' });
+    expect(await menu.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await expect(menu.getByRole('link', { name: 'Уведомления' })).toBeInViewport();
+
+    await Promise.all([leaderPage, teacherPage, studentPage].map((page) =>
+      page.getByRole('button', { name: 'День', exact: true }).click()));
+    const agenda = (page) => page.getByRole('region', { name: 'Список занятий на день' });
+    for (const page of [leaderPage, teacherPage, studentPage]) {
+      await expect(agenda(page).getByRole('heading', { name: 'Разбор алгоритмов' })).toBeVisible();
+    }
+    await expect(agenda(teacherPage).getByRole('heading', { name: 'Дисперсия и выборка' })).toHaveCount(0);
+    await expect(agenda(studentPage).getByRole('heading', { name: 'Структуры данных' })).toHaveCount(0);
+    await expect(agenda(studentPage).getByRole('link', { name: /Журнал пары/i })).toHaveCount(0);
+    await expect(studentPage.getByText('Фильтры', { exact: true })).toBeVisible();
+    await studentPage.screenshot({ path: testInfo.outputPath('schedule-day-mobile.png') });
+    expect(await studentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await studentPage.getByRole('button', { name: 'Следующий день' }).click();
+    await expect(agenda(studentPage)).toContainText('На эту дату занятий нет');
+    await studentPage.getByRole('button', { name: 'Предыдущий день' }).click();
+    await expect(agenda(studentPage).getByRole('heading', { name: 'Разбор алгоритмов' })).toBeVisible();
+
+    const openJournal = (page) => agenda(page).getByRole('link', { name: 'Открыть журнал пары «Разбор алгоритмов»' }).click();
+    await openJournal(leaderPage);
+    const mark = (page) => page.locator('form.record-form').filter({ hasText: secondStudent.user.email });
+    await expect(mark(leaderPage).getByLabel('Оценка')).toHaveCount(0);
+    await mark(leaderPage).getByRole('button', { name: 'Поставить Н' }).click();
+    await expect(mark(leaderPage).getByRole('status')).toHaveText('Отметка сохранена');
+
+    await openJournal(teacherPage);
+    await expect(mark(teacherPage).getByLabel('Посещаемость')).toHaveValue('absent');
+    await mark(teacherPage).getByLabel('Оценка').fill('9');
+    await mark(teacherPage).getByRole('button', { name: 'Сохранить' }).click();
+    await expect(mark(teacherPage).getByRole('status')).toHaveText('Отметка сохранена');
+
+    await studentPage.goto('/student');
+    await studentPage.getByRole('link', { name: 'Все оценки' }).click();
+    await expect(studentPage.getByLabel('Отметки')).toHaveValue('grades');
+    const marks = studentPage.locator('.meeting-list li');
+    await expect(marks).toHaveCount(1);
+    await expect(marks.first()).toContainText('Разбор алгоритмов');
+    await expect(marks.first()).toContainText('Н · отсутствовал');
+    await expect(marks.first()).toContainText('9');
+    expect(await studentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await studentPage.screenshot({ path: testInfo.outputPath('student-marks-mobile.png'), fullPage: true });
+    await studentPage.getByRole('region', { name: 'Фильтры личного расписания' }).getByLabel('Курс').selectOption(String(data.course.id));
+    await studentPage.getByLabel('Отметки').selectOption('absences');
+    await studentPage.getByLabel('С даты').fill(monday);
+    await studentPage.getByLabel('По дату').fill(monday);
+    await expect(marks).toHaveCount(1);
+    await studentPage.getByLabel('С даты').fill(tuesday);
+    await expect(studentPage.getByRole('alert')).toContainText('Дата окончания');
+    await studentPage.getByLabel('По дату').fill(tuesday);
+    await expect(studentPage.getByRole('status')).toHaveText('По выбранным фильтрам занятий нет.');
+    await studentPage.getByRole('button', { name: 'Сбросить фильтры' }).click();
+    await expect(marks.getByRole('heading', { name: 'Дисперсия и выборка' })).toBeVisible();
+  } finally {
+    await Promise.all([leaderPage.close(), teacherPage.close(), studentPage.close()]);
+  }
+});

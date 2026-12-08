@@ -38,12 +38,12 @@ router.use('/planning', require('./planning/routes'));
 
 router.get('/schedule', async (req, res) => {
   const schedule = await rows(`
-    SELECT visible.*, record.attendance, record.grade FROM (${meetingsQuery}) visible
+    SELECT visible.*, :zone AS "scheduleZone", record.attendance, record.grade FROM (${meetingsQuery}) visible
     LEFT JOIN "ClassRecords" record ON record."meetingId" = visible.id AND record."studentId" = :userId
     WHERE record.id IS NOT NULL OR ${studentSchedulePredicate('visible')}
     ORDER BY visible."startsAt", visible.id
-  `, { userId: req.user.id, groupId: req.user.groupId, subgroup: req.user.subgroup });
-  return res.json({ data: schedule });
+  `, { userId: req.user.id, groupId: req.user.groupId, subgroup: req.user.subgroup, zone: scheduleZone });
+  return res.set('Cache-Control', 'private, no-store').json({ data: schedule });
 });
 
 router.get('/schedule/week', async (req, res) => {

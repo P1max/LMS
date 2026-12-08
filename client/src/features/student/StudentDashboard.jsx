@@ -36,7 +36,7 @@ function Upcoming({ meetings }) {
 
 function Grades({ grades }) {
   return <section className="student-panel" id="student-grades" aria-labelledby="grades-label">
-    <header className="student-panel-heading"><h2 id="grades-label">Последние оценки</h2></header>
+    <header className="student-panel-heading"><h2 id="grades-label">Последние оценки</h2><Link to="/schedule?marks=grades">Все оценки</Link></header>
     {!grades.length && <p className="student-empty">Оценок пока нет.</p>}
     <ul className="student-results">{grades.map(({ id, title, courseTitle, grade, gradedAt }) => (
       <li key={id}>
@@ -49,7 +49,7 @@ function Grades({ grades }) {
 
 function Absences({ data }) {
   return <section className="student-panel" id="student-absences" aria-labelledby="absences-label">
-    <header className="student-panel-heading"><h2 id="absences-label">Пропуски</h2><span>За 30 дней</span></header>
+    <header className="student-panel-heading"><h2 id="absences-label">Пропуски за 30 дней</h2><Link to="/schedule?marks=absences">Все пропуски</Link></header>
     <dl className="student-counts">
       <div><dt>Без уважительной причины</dt><dd>{data.unexcusedCount}</dd></div>
       <div><dt>По уважительной причине</dt><dd>{data.excusedCount}</dd></div>

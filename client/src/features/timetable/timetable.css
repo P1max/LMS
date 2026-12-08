@@ -266,3 +266,37 @@
   .week-controls { padding: .7rem; }
   .week-key { gap: .15rem .65rem; }
 }
+
+.schedule-modes { display: flex; gap: .45rem; margin-bottom: .75rem; }
+.studio .schedule-modes button.studio-outline[aria-pressed="true"] { background: var(--week-accent); border-color: #70945c; color: var(--week-ink); }
+.day-filters { margin-top: .65rem; border-top: 1px solid var(--line); padding-top: .55rem; }
+.day-filters summary { cursor: pointer; font-weight: 650; }
+.day-filters .week-filters { margin-top: 0; border-top: 0; }
+.day-schedule ul { display: grid; gap: .6rem; list-style: none; margin: .65rem 0 0; padding: 0; }
+.day-schedule li {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .75rem 1rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--line);
+  border-left: .25rem solid var(--audience-accent);
+  border-radius: .55rem;
+  background: var(--audience-paper);
+}
+.day-schedule li[data-cancelled="true"] { border-left-color: #7b827e; background: #eef0ec; }
+.day-schedule-info { overflow-wrap: anywhere; }
+.day-schedule-info h2 { font-size: 1.02rem; margin: 0 0 .2rem; }
+.day-schedule-info p { margin: .15rem 0; color: #475b54; }
+.day-schedule-time { display: grid; gap: .2rem; font-size: .85rem; font-weight: 750; }
+.day-schedule-time time { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 740px) {
+  .day-schedule li { grid-template-columns: 1fr; gap: .45rem; }
+  .day-schedule-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
+}
+
+@media (max-width: 380px) {
+  .week-navigation { grid-template-columns: minmax(0, 1fr); }
+  .week-navigation label { display: flex; justify-self: stretch; justify-content: space-between; align-items: center; }
+  .week-navigation label input { width: 9rem; }
+}

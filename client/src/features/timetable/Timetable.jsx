@@ -2,8 +2,9 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useResource } from '../../useResource.js';
 import { campusInputDate } from '../facilities/time.js';
+import DaySchedule from './DaySchedule.jsx';
 import MeetingDialog from './MeetingDialog.jsx';
-import { addDays, clock, dateFromDay, layoutWeek } from './week.js';
+import { addDays, clock, dateFromDay, layoutWeek, weekAnchor } from './week.js';
 import './timetable.css';
 
 const dayName = new Intl.DateTimeFormat('ru', { weekday: 'long', timeZone: 'UTC' });
@@ -20,6 +21,8 @@ const noMeetings = [];
 export default function Timetable({ account }) {
   const [params, setParams] = useSearchParams();
   const date = params.get('week');
+  const dayView = params.get('view') === 'day';
+  const anchor = weekAnchor(date);
   const [revision, setRevision] = useState(0);
   const [filters, setFilters] = useState({});
   const [selection, setSelection] = useState(null);
@@ -28,7 +31,7 @@ export default function Timetable({ account }) {
   const [dragging, setDragging] = useState(false);
   const [target, setTarget] = useState(null);
   const admin = account.role === 'admin';
-  const { data, loading, error } = useResource(date ? `/journal/schedule/week?week=${encodeURIComponent(date)}` : '/journal/schedule/week',
+  const { data, loading, error } = useResource(anchor ? `/journal/schedule/week?week=${encodeURIComponent(anchor)}` : '/journal/schedule/week',
     revision, `${account.id}:${account.role}:${account.groupId}:${account.subgroup}`);
 
   const week = data?.week;
@@ -46,11 +49,19 @@ export default function Timetable({ account }) {
   const height = (lastHour - firstHour) * 60 * pixelsPerMinute;
   const firstDay = days[0];
   const lastDay = days[6];
+  const selectedDay = days.includes(date) ? date : days.includes(data?.today) ? data.today : firstDay;
+  const dayCards = dayView ? columns.find(({ day }) => day === selectedDay)?.cards ?? [] : [];
+  const visibleMeetings = dayView ? dayCards.map(({ meeting }) => meeting) : matching;
   const activeFilters = Object.values(filters).some(Boolean);
-  const cancelled = matching.filter((meeting) => meeting.cancelledAt).length;
+  const cancelled = visibleMeetings.filter((meeting) => meeting.cancelledAt).length;
+  const pageStart = dayView ? selectedDay : firstDay;
+  const step = dayView ? 1 : 7;
 
-  function navigate(day) {
-    setParams(day ? { week: day } : {});
+  function navigate(day, showDay = dayView) {
+    const next = new URLSearchParams();
+    if (day) next.set('week', day);
+    if (showDay) next.set('view', 'day');
+    setParams(next);
   }
 
   function dragStart(event, meeting) {
@@ -92,15 +103,35 @@ export default function Timetable({ account }) {
     setSelection(null);
     setNotice(`Пара «${meeting.title}» перенесена.`);
     const newDay = campusInputDate(result.startsAt, data.zone).slice(0, 10);
-    if (!days.includes(newDay)) navigate(newDay);
+    if (!days.includes(newDay) || (dayView && newDay !== selectedDay)) navigate(newDay);
     setRevision((value) => value + 1);
   }
+
+  const filterControls = <div className="week-filters">
+    {catalogFilters.map(([key, label, title]) => {
+      const options = new Map(meetings.filter((meeting) => meeting[key]).map((meeting) => [String(meeting[key]), meeting[title]]));
+      const chosen = filters[key];
+      if (chosen?.value && !options.has(chosen.value)) options.set(chosen.value, chosen.label);
+      return <label key={key}><span id={`week-filter-${key}`}>{label}</span><select name={key} aria-labelledby={`week-filter-${key}`} value={chosen?.value || ''} onChange={(event) => {
+        const value = event.target.value;
+        setFilters((previous) => ({ ...previous, [key]: value ? { value, label: options.get(value) } : null }));
+      }}>
+        <option value="">Все</option>
+        {Array.from(options).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select></label>;
+    })}
+    <label><span id="week-filter-subgroup">Подгруппа</span><select name="subgroup" aria-labelledby="week-filter-subgroup" value={filters.subgroup || ''} onChange={(event) => setFilters((previous) => ({ ...previous, subgroup: event.target.value }))}>
+      <option value="">Все</option><option value="1">Первая и общие пары</option><option value="2">Вторая и общие пары</option>
+    </select></label>
+    {activeFilters && <button className="studio-outline" type="button" onClick={() => setFilters({})}>Сбросить</button>}
+  </div>;
 
   return <main className="studio-container week-view">
     <header className="week-top">
       <div className="week-title">
-        <h1>Расписание на неделю</h1>
-        {week && <p className="week-period">{longDate.formatRange(dateFromDay(firstDay), dateFromDay(lastDay))}</p>}
+        <h1>{dayView ? 'Расписание на день' : 'Расписание на неделю'}</h1>
+        {week && <p className="week-period">{dayView
+          ? longDate.format(dateFromDay(selectedDay)) : longDate.formatRange(dateFromDay(firstDay), dateFromDay(lastDay))}</p>}
       </div>
       <div className="week-hero-actions">
         {week && <span className="week-zone">{data.zone}</span>}
@@ -109,46 +140,43 @@ export default function Timetable({ account }) {
       </div>
     </header>
     <section className="week-controls" aria-label="Навигация и фильтры">
+      <div className="schedule-modes" role="group" aria-label="Вид расписания">
+        <button type="button" className="studio-outline" aria-pressed={!dayView} onClick={() => {
+          if (dayView) navigate(date, false);
+        }}>Неделя</button>
+        <button type="button" className="studio-outline" aria-pressed={dayView} onClick={() => {
+          if (!dayView) navigate(date, true);
+        }}>День</button>
+      </div>
       <div className="week-navigation">
         <div className="week-pages">
-          <button type="button" className="studio-outline" aria-label="Предыдущая неделя" disabled={!week || firstDay < '1900-01-08'} onClick={() => navigate(addDays(week, -7))}>←</button>
+          <button type="button" className="studio-outline" aria-label={dayView ? 'Предыдущий день' : 'Предыдущая неделя'}
+            disabled={!pageStart || addDays(pageStart, -step) < '1900-01-01'} onClick={() => navigate(addDays(pageStart, -step))}>←</button>
           <button type="button" className="studio-outline" onClick={() => navigate(null)}>Сегодня</button>
-          <button type="button" className="studio-outline" aria-label="Следующая неделя" disabled={!week || addDays(week, 7) > '9998-12-31'} onClick={() => navigate(addDays(week, 7))}>→</button>
+          <button type="button" className="studio-outline" aria-label={dayView ? 'Следующий день' : 'Следующая неделя'}
+            disabled={!pageStart || addDays(pageStart, step) > '9998-12-31'} onClick={() => navigate(addDays(pageStart, step))}>→</button>
         </div>
-        {admin && <p className="week-move-hint">Чтобы перенести пару, перетащите её или откройте карточку.</p>}
+        {admin && !dayView && <p className="week-move-hint">Чтобы перенести пару, перетащите её или откройте карточку.</p>}
         <label>Перейти к дате<input aria-label="Перейти к дате" type="date" name="week" min="1900-01-01" max="9998-12-31"
-          value={week || date || ''} onChange={(event) => { if (event.target.value && event.target.validity.valid) navigate(event.target.value); }} /></label>
+          value={(dayView ? selectedDay : week) || date || ''} onChange={(event) => { if (event.target.value && event.target.validity.valid) navigate(event.target.value); }} /></label>
       </div>
-      <div className="week-filters">
-        {catalogFilters.map(([key, label, title]) => {
-          const options = new Map(meetings.filter((meeting) => meeting[key]).map((meeting) => [String(meeting[key]), meeting[title]]));
-          const chosen = filters[key];
-          if (chosen?.value && !options.has(chosen.value)) options.set(chosen.value, chosen.label);
-          return <label key={key}><span id={`week-filter-${key}`}>{label}</span><select name={key} aria-labelledby={`week-filter-${key}`} value={chosen?.value || ''} onChange={(event) => {
-            const value = event.target.value;
-            setFilters((previous) => ({ ...previous, [key]: value ? { value, label: options.get(value) } : null }));
-          }}>
-            <option value="">Все</option>
-            {Array.from(options).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select></label>;
-        })}
-        <label><span id="week-filter-subgroup">Подгруппа</span><select name="subgroup" aria-labelledby="week-filter-subgroup" value={filters.subgroup || ''} onChange={(event) => setFilters((previous) => ({ ...previous, subgroup: event.target.value }))}>
-          <option value="">Все</option><option value="1">Первая и общие пары</option><option value="2">Вторая и общие пары</option>
-        </select></label>
-        {activeFilters && <button className="studio-outline" type="button" onClick={() => setFilters({})}>Сбросить</button>}
-      </div>
+      {dayView ? <details className="day-filters">
+        <summary>{activeFilters ? 'Фильтры применены' : 'Фильтры'}</summary>
+        {filterControls}
+      </details> : filterControls}
     </section>
     {notice && <p role="status" className="week-check-result week-notice">{notice}</p>}
-    {loading && <p role="status">Загружаем неделю…</p>}
+    {loading && <p role="status">Загружаем расписание…</p>}
     {error && <p role="alert" className="studio-error">{error}</p>}
     {data && <>
       <div className="week-summary">
-        <p><strong>{matching.length - cancelled}</strong> запланировано{cancelled > 0 && <> <span aria-hidden="true">·</span> {cancelled} отменено</>}</p>
-        <div className="week-key" aria-label="Обозначения">
+        <p><strong>{visibleMeetings.length - cancelled}</strong> запланировано{cancelled > 0 && <> <span aria-hidden="true">·</span> {cancelled} отменено</>}</p>
+        {!dayView && <div className="week-key" aria-label="Обозначения">
           <span data-audience="all">Общие пары</span><span data-audience="1">Подгруппа 1</span><span data-audience="2">Подгруппа 2</span>
-        </div>
+        </div>}
       </div>
-      <div className="week-scroll" role="region" aria-label="Недельная сетка расписания" tabIndex={0}>
+      {dayView ? <DaySchedule cards={dayCards} account={account} filtered={activeFilters}
+        onSelect={(meeting) => setSelection({ meeting })} /> : <div className="week-scroll" role="region" aria-label="Недельная сетка расписания" tabIndex={0}>
         <div className={`week-grid${dragging ? ' week-dragging' : ''}`}
           style={{
             gridTemplateColumns: `4rem ${columns.map(({ lanes }) => `minmax(${lanes * 9.75}rem, ${lanes}fr)`).join(' ')}`,
@@ -188,7 +216,7 @@ export default function Timetable({ account }) {
             {target?.day === day && <span className="week-drop" style={{ top: (target.minute - firstMinute) * pixelsPerMinute }}>{clock(target.minute)}</span>}
           </section>)}
         </div>
-      </div>
+      </div>}
     </>}
     {selection && data && <MeetingDialog selection={selection} account={account} zone={data.zone}
       onClose={() => setSelection(null)} onMoved={moved} />}
