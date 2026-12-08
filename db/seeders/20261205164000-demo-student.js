@@ -1,6 +1,6 @@
 'use strict';
 
-const { hashPassword } = require('../services/auth/passwordService');
+const { hashPassword } = require('../../services/auth/passwordService');
 
 const email = 'student@lms.local';
 

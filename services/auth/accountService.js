@@ -1,7 +1,7 @@
 'use strict';
 
 const { normalizeEmail, hashPassword, checkPassword } = require('./passwordService');
-const { User } = require('../../models');
+const { User } = require('../../db/models');
 
 function readCredentials(body) {
   return {

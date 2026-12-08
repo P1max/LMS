@@ -1,4 +1,4 @@
-const { User } = require('../models');
+const { User } = require('../db/models');
 
 const PUBLIC_USER_ATTRIBUTES = ['id', 'email', 'role', 'createdAt', 'updatedAt'];
 

@@ -1,6 +1,6 @@
 'use strict';
 
-const lessonModel = require('../../models/lessonModel');
+const lessonModel = require('../../db/models/lessonModel');
 const { parseId } = require('../../utils/validation');
 
 async function getLessons(req, res) {

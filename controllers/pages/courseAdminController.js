@@ -1,7 +1,7 @@
 'use strict';
 
 const jwt = require('jsonwebtoken');
-const courseModel = require('../../models/courseModel');
+const courseModel = require('../../db/models/courseModel');
 const formConstraints = require('../../config/courseConstraints.json');
 const validateForm = require('../../utils/courseForm');
 const { parseId } = require('../../utils/validation');

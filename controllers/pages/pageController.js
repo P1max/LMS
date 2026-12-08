@@ -1,6 +1,6 @@
 'use strict';
 
-const courseModel = require('../../models/courseModel');
+const courseModel = require('../../db/models/courseModel');
 const COURSE_CONSTRAINTS = require('../../config/courseConstraints.json');
 const validateSearchQuery = require('../../utils/searchQuery');
 const validateStatusQuery = require('../../utils/validateStatusQuery');

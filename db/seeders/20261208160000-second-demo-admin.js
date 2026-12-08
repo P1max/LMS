@@ -1,11 +1,11 @@
-const { hashPassword } = require('../services/auth/passwordService');
+const { hashPassword } = require('../../services/auth/passwordService');
 
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
   async up(queryInterface) {
     const [existingUsers] = await queryInterface.sequelize.query(
       'SELECT id FROM "Users" WHERE email = :email',
-      { replacements: { email: 'admin@lms.local' } },
+      { replacements: { email: 'admin2@lms.local' } },
     );
 
     if (existingUsers.length > 0) {
@@ -13,11 +13,11 @@ module.exports = {
     }
 
     const now = new Date();
-    const passwordHash = await hashPassword('admin@lms.local', 'Admin123!');
+    const passwordHash = await hashPassword('admin2@lms.local', 'Admin234!');
 
     await queryInterface.bulkInsert('Users', [
       {
-        email: 'admin@lms.local',
+        email: 'admin2@lms.local',
         passwordHash,
         role: 'admin',
         createdAt: now,
@@ -29,7 +29,7 @@ module.exports = {
   async down(queryInterface) {
     await queryInterface.bulkDelete(
       'Users',
-      { email: 'admin@lms.local' },
+      { email: 'admin2@lms.local' },
       {},
     );
   },

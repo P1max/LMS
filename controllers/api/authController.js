@@ -1,5 +1,5 @@
 const { hashPassword } = require('../../services/auth/passwordService');
-const { User } = require('../../models');
+const { User } = require('../../db/models');
 const { readCredentials, publicUser, verifyCredentials } = require('../../services/auth/accountService');
 const { issueToken } = require('../../services/auth/sessionService');
 

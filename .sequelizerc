@@ -1,8 +1,10 @@
-const path = require('path');
+const path = require('node:path');
+
+const db = path.join(__dirname, 'db');
 
 module.exports = {
-  config: path.resolve('config', 'config.js'),
-  'models-path': path.resolve('models'),
-  'seeders-path': path.resolve('seeders'),
-  'migrations-path': path.resolve('migrations'),
+  config: path.join(db, 'config.js'),
+  'models-path': path.join(db, 'models'),
+  'seeders-path': path.join(db, 'seeders'),
+  'migrations-path': path.join(db, 'migrations'),
 };
