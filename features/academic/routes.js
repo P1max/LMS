@@ -1,4 +1,7 @@
 const express = require('express');
+const { ForeignKeyConstraintError } = require('sequelize');
+const DiscussionMessage = require('../../mongo/models/discussionMessage');
+const { isMongoConnected } = require('../../mongo/db');
 const { authenticate, isAdmin } = require('../../middleware/auth');
 const { subgroupValue } = require('../journal/subgroups');
 const { validId, fail, rows, asAdmin } = require('./store');
@@ -80,6 +83,29 @@ router.put('/groups/:groupId', async (req, res) => {
     return updated;
   });
   res.json({ data: group });
+});
+
+router.delete('/groups/:groupId', async (req, res) => {
+  const { groupId } = req.params;
+  if (!validId(groupId)) fail(400, 'Выберите учебную группу');
+  try {
+    await asAdmin(req.user, async (transaction) => {
+      const [deleted] = await rows('DELETE FROM "AcademicGroups" WHERE id = :groupId RETURNING id', { groupId }, transaction);
+      if (!deleted) fail(404, 'Группа не найдена');
+      if (process.env.MONGO_URI) {
+        if (!isMongoConnected()) fail(503, 'Не удалось проверить историю обсуждений. Повторите позже');
+        if (await DiscussionMessage.exists({ groupId: Number(groupId) }).maxTimeMS(5000)) {
+          fail(409, 'У группы есть история обсуждений');
+        }
+      }
+    });
+  } catch (error) {
+    if (error instanceof ForeignKeyConstraintError) {
+      fail(409, 'У группы есть студенты, назначения или учебная история');
+    }
+    throw error;
+  }
+  res.sendStatus(204);
 });
 
 router.put('/users/:userId', async (req, res) => {

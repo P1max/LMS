@@ -11,7 +11,7 @@ function api(request, token) {
     const response = await request.fetch('/api' + path, {
       method, data, headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
-    const result = await response.json();
+    const result = response.status() === 204 ? {} : await response.json();
     expect(response.status(), `${method} ${path}: ${JSON.stringify(result)}`).toBe(status);
     return result.data ?? result;
   };
@@ -83,4 +83,4 @@ async function login(page, email, secret = password) {
   await expect(page.getByRole('link', { name: 'Неделя', exact: true })).toBeVisible();
 }
 
-module.exports = { api, setupSchedule, login, monday, tuesday, at };
+module.exports = { api, createStudent, setupSchedule, login, monday, tuesday, at };

@@ -14,7 +14,8 @@ export default function RosterImport({ groups, onSaved }) {
   const [review, setReview] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [busy, setBusy] = useState(false);
-  const path = `/academic/groups/${groupId}/roster`;
+  const selectedGroupId = groups.some(({ id }) => String(id) === groupId) ? groupId : '';
+  const path = `/academic/groups/${selectedGroupId}/roster`;
   const ready = review?.filter(({ status }) => status === 'ready').map(({ email }) => email) || [];
 
   function invalidate() {
@@ -57,7 +58,7 @@ export default function RosterImport({ groups, onSaved }) {
   return <details className="academic-panel roster-import">
     <summary>Добавить студентов списком</summary>
     <form onSubmit={preview} className="roster-form">
-      <label>Группа для списка<select required value={groupId} disabled={busy} onChange={(event) => {
+      <label>Группа для списка<select required value={selectedGroupId} disabled={busy} onChange={(event) => {
         setGroupId(event.target.value);
         invalidate();
       }}>
@@ -69,11 +70,11 @@ export default function RosterImport({ groups, onSaved }) {
         invalidate();
       }} /></label>
       <p>Вставьте до 200 адресов по одному на строку. Можно использовать список из таблицы.</p>
-      <button className="studio-outline" disabled={busy}>Проверить список</button>
+      <button className="studio-outline" disabled={busy || !selectedGroupId}>Проверить список</button>
     </form>
     {feedback?.error && <p className="studio-error" role="alert">{feedback.error}</p>}
     {feedback?.message && <p role="status">{feedback.message}</p>}
-    {review && <>
+    {selectedGroupId && review && <>
       <ul className="roster-review">{review.map(({ email, status, groupName }) => <li key={email}>
         <span>{email}</span><strong>{status === 'assigned' ? `Другая группа · ${groupName}` : labels[status]}</strong>
       </li>)}</ul>

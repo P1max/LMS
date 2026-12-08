@@ -146,6 +146,21 @@ export default function Facilities({ account }) {
     } finally { setBusy(false); }
   }
 
+  async function removeRoom() {
+    if (!window.confirm(`Удалить аудиторию «${room.label}»?`)) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      await saveData(`/facilities/rooms/${room.id}`, undefined, 'delete');
+      setRoomId(null);
+      setEditor(null);
+      setResult({ message: 'Аудитория удалена' });
+      refresh();
+    } catch (requestError) {
+      setResult({ error: getApiError(requestError) });
+    } finally { setBusy(false); }
+  }
+
   return <main className="studio-container">
     <PageBanner title="Аудитории" />
     <div className="facilities-actions">
@@ -182,7 +197,10 @@ export default function Facilities({ account }) {
             <span>{!item.enabled ? 'Закрыта' : item.capacity ? `Мест: ${item.capacity}` : 'Вместимость не задана'}</span>
           </button>
         </li>)}</ul>}
-        {room && <button className="studio-outline" onClick={() => setEditor({ type: 'room', item: room })}>Изменить аудиторию</button>}
+        {room && <div className="facilities-actions">
+          <button className="studio-outline" disabled={busy || loading} onClick={() => setEditor({ type: 'room', item: room })}>Изменить аудиторию</button>
+          <button className="danger" disabled={busy || loading} onClick={removeRoom}>Удалить аудиторию</button>
+        </div>}
       </section>
       {room && <div className="facilities-content">
         <DayAvailability key={room.id} room={room} zone={data.zone} accountId={account.id}

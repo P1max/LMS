@@ -50,6 +50,11 @@ function GroupEditor({ group, users, assignments, courses, disabled, save }) {
         <option value="">Не назначен</option>{members.map((user) => <option key={user.id} value={user.id}>{user.email}</option>)}
       </select></label>
       <button className="studio-outline" disabled={disabled}>Сохранить группу</button>
+      <button type="button" className="danger" disabled={disabled} onClick={() => {
+        if (window.confirm(`Удалить группу «${group.name}»?`)) {
+          void save(`/academic/groups/${group.id}`, undefined, 'delete', 'Группа удалена');
+        }
+      }}>Удалить группу</button>
     </form>
     <h3>Курсы и преподаватели</h3>
     {groupAssignments.length ? <ul className="assignment-list">{groupAssignments.map((item) => (

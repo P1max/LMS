@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { setupSchedule, login } = require('./fixtures');
+const { api, setupSchedule, login } = require('./fixtures');
 
 test('сообщение приходит во второе окно по Socket.IO и остаётся в MongoDB после обновления', async ({ browser, request }) => {
   const { group, course, firstStudent, secondStudent } = await setupSchedule(request, { withMeetings: false });
@@ -22,4 +22,18 @@ test('сообщение приходит во второе окно по Socket
   } finally {
     await Promise.all([first.close(), second.close()]);
   }
+
+  const token = (await api(request)('POST', '/auth/login', {
+    email: process.env.LMS_ADMIN_EMAIL, password: process.env.LMS_ADMIN_PASSWORD,
+  })).token;
+  const admin = api(request, token);
+  const { assignments } = await admin('GET', '/academic/groups');
+  for (const assignment of assignments.filter(({ groupId }) => groupId === group.id)) {
+    await admin('PUT', `/academic/groups/${group.id}/assignments/${assignment.courseId}`, { teacherId: null });
+  }
+  for (const student of [firstStudent, secondStudent]) {
+    await admin('PUT', `/academic/users/${student.user.id}`, { groupId: null, role: 'student' });
+  }
+  const result = await admin('DELETE', `/academic/groups/${group.id}`, undefined, 409);
+  expect(result.error).toBe('У группы есть история обсуждений');
 });

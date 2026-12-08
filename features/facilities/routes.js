@@ -1,4 +1,5 @@
 const express = require('express');
+const { ForeignKeyConstraintError } = require('sequelize');
 const { DateTime } = require('luxon');
 const { authenticate, isAdmin } = require('../../middleware/auth');
 const { asAdmin, fail, rows, validId } = require('../academic/store');
@@ -83,6 +84,24 @@ async function saveRoom(req, res) {
 
 router.post('/rooms', saveRoom);
 router.put('/rooms/:roomId', saveRoom);
+
+router.delete('/rooms/:roomId', async (req, res) => {
+  const { roomId } = req.params;
+  if (!validId(roomId)) fail(400, 'Выберите аудиторию');
+  try {
+    await asAdmin(req.user, async (transaction) => {
+      const [deleted] = await rows(`DELETE FROM "CampusRooms"
+        WHERE id = :roomId AND "mergedIntoId" IS NULL RETURNING id`, { roomId }, transaction);
+      if (!deleted) fail(404, 'Аудитория не найдена');
+    });
+  } catch (error) {
+    if (error instanceof ForeignKeyConstraintError) {
+      fail(409, 'У аудитории есть занятия, закрытия или история объединения');
+    }
+    throw error;
+  }
+  res.sendStatus(204);
+});
 
 function slotRange(at, minutes) {
   const startsAt = parseScheduleInstant(at);
