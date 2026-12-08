@@ -7,4 +7,4 @@ ENV NODE_ENV=production
 RUN mkdir -p /app/logs && chown node:node /app/logs
 USER node
 EXPOSE 3000
-CMD ["sh", "docker-entrypoint.sh"]
+CMD ["sh", "deploy/docker-entrypoint.sh"]

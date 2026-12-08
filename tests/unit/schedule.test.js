@@ -1,6 +1,6 @@
-const { expandRule } = require('../../features/journal/planning/calendar');
-const { sameGroupAudience, subgroupValue } = require('../../features/journal/subgroups');
-const { scheduleCalendar } = require('../../features/journal/calendar');
+const { expandRule } = require('../../server/features/journal/planning/calendar');
+const { sameGroupAudience, subgroupValue } = require('../../server/features/journal/subgroups');
+const { scheduleCalendar } = require('../../server/features/journal/calendar');
 
 const term = { startsOn: '2027-03-03', endsOn: '2027-05-31' };
 const dates = (frequency, endsOn, startsAt = '2027-03-03T09:00') =>

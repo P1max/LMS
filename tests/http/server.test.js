@@ -1,10 +1,10 @@
 const request = require('supertest');
 
-jest.mock('../../middleware/requestLogger', () => (_req, _res, next) => next());
-jest.mock('../../features/accounts/sessions', () => ({ readSession: jest.fn() }));
+jest.mock('../../server/http/middleware/requestLogger', () => (_req, _res, next) => next());
+jest.mock('../../server/features/accounts/sessions', () => ({ readSession: jest.fn() }));
 
-const { readSession } = require('../../features/accounts/sessions');
-const { Course, sequelize } = require('../../models');
+const { readSession } = require('../../server/features/accounts/sessions');
+const { Course, sequelize } = require('../../db/postgres/models');
 const app = require('../../server');
 
 beforeEach(() => readSession.mockReset());

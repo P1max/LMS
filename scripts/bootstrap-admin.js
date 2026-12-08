@@ -1,5 +1,5 @@
 const bcrypt = require('bcrypt');
-const { User, sequelize } = require('../models');
+const { User, sequelize } = require('../db/postgres/models');
 
 async function bootstrapAdmin() {
   const email = (process.env.LMS_ADMIN_EMAIL || 'admin@lms.local').trim().toLowerCase();
