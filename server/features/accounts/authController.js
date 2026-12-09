@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const { hashPassword, verifyPassword, hasCurrentHash } = require('./passwordHash');
 const jwt = require('jsonwebtoken');
 const { User } = require('../../../db/postgres/models');
 const { redisReady } = require('./redis');
@@ -34,7 +34,7 @@ async function register(req, res, next) {
       return res.status(409).json({ error: 'Email already registered' });
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await hashPassword(email, password);
     const user = await User.create({ email, passwordHash, role: 'student', emailVerifiedAt: new Date() });
 
     return res.status(201).json({ data: publicUser(user) });
@@ -54,10 +54,23 @@ async function login(req, res, next) {
   try {
     if (redisReady() !== null) await limitLogin(email, req.ip);
     const user = await User.findOne({ where: { email } });
-    const passwordMatches = user && (await bcrypt.compare(password, user.passwordHash));
+    const passwordMatches = user && (await verifyPassword(user.email, password, user.passwordHash));
 
     if (!passwordMatches) {
       return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    if (!hasCurrentHash(user.passwordHash)) {
+      const [updated] = await User.update({ passwordHash: await hashPassword(user.email, password) }, {
+        where: { id: user.id, passwordHash: user.passwordHash },
+      });
+      // A simultaneous reset must not be overwritten by a legacy-hash upgrade.
+      if (!updated) {
+        await user.reload();
+        if (!(await verifyPassword(user.email, password, user.passwordHash))) {
+          return res.status(401).json({ error: 'Invalid email or password' });
+        }
+      }
     }
 
     const token = jwt.sign(

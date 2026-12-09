@@ -7,9 +7,9 @@ const tuesday = '2027-03-02';
 const at = (time, day = monday) => `${day}T${time}`;
 
 function api(request, token) {
-  return async (method, path, data, status = 200) => {
+  return async (method, path, data, status = 200, headers = {}) => {
     const response = await request.fetch('/api' + path, {
-      method, data, headers: token ? { Authorization: `Bearer ${token}` } : {},
+      method, data, headers: { ...headers, ...(token && { Authorization: `Bearer ${token}` }) },
     });
     const result = response.status() === 204 ? {} : await response.json();
     expect(response.status(), `${method} ${path}${result.error ? ': ' + result.error : ''}`).toBe(status);

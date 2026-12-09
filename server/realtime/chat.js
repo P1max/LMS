@@ -1,5 +1,6 @@
 const { readSession } = require('../features/accounts/sessions');
 const { Server } = require('socket.io');
+const { corsOptions, isAllowedOrigin } = require('../http/middleware/browserOrigin');
 const { User } = require('../../db/postgres/models');
 const { academicWrite, fail } = require('../features/academic/store');
 const { requireDiscussion, allowedRecipients, publicMessage, discussionLessons } = require('../features/discussions/store');
@@ -14,7 +15,11 @@ function roomName({ groupId, courseId }) {
 }
 
 function attachChat(server) {
-  const io = new Server(server, { cors: { origin: process.env.APP_ORIGIN || '*' }, maxHttpBufferSize: 8 * 1024 });
+  const io = new Server(server, {
+    cors: corsOptions,
+    allowRequest: (req, callback) => callback(null, isAllowedOrigin(req.headers.origin)),
+    maxHttpBufferSize: 8 * 1024,
+  });
 
   io.use(async (socket, next) => {
     try {

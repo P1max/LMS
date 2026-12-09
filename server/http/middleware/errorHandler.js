@@ -1,47 +1,56 @@
-function notFoundHandler(req, res) {
+const { ConnectionError, DatabaseError, ForeignKeyConstraintError } = require('sequelize');
+
+const disconnectCodes = new Set(['57P01', '57P02', '57P03', '53300', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT']);
+const schemaCodes = new Set(['42P01', '42703', '3F000']);
+const invalidValueCodes = new Set(['23502', '23514', '22001', '22003', '22007', '22P02']);
+
+function notFoundHandler(_req, res) {
   res.status(404).json({ error: 'Route not found' });
 }
 
-function errorHandler(err, req, res, _next) {
-  if (err.type === 'entity.parse.failed') {
-    return res.status(400).json({ error: 'Invalid JSON in request body' });
+function getErrorResponse(error) {
+  if (error.type === 'entity.parse.failed') return [400, 'Invalid JSON in request body'];
+  if (error.type === 'entity.too.large') {
+    const limit = { 2097152: '2 МБ', 4194304: '4 МБ' }[error.limit] || '100 КБ';
+    return [413, `Размер запроса превышает ${limit}`];
   }
+  if (error.type === 'encoding.unsupported') return [415, 'Сжатый формат запроса не поддерживается'];
+  if (error.name === 'SequelizeValidationError') return [400, error.errors[0].message];
+  if (error.name === 'SequelizeUniqueConstraintError') {
+    return [409, error.fields?.email ? 'Email already registered' : 'Resource already exists'];
+  }
+  if (error instanceof ForeignKeyConstraintError) return [409, 'Операция затрагивает связанные данные'];
+  if (error.name === 'ValidationError') return [400, error.message];
+  if (error.name === 'CastError') return [400, 'Invalid MongoDB document ID'];
+  if (error.name === 'MongoServerError' && error.code === 11000) return [409, 'MongoDB document already exists'];
 
-  if (err.type === 'entity.too.large') {
-    const limit = { 2097152: '2 МБ', 4194304: '4 МБ' }[err.limit] || '100 КБ';
-    return res.status(413).json({ error: `Размер запроса превышает ${limit}` });
+  const sqlCode = error.parent?.code;
+  if (error instanceof ConnectionError || (error instanceof DatabaseError &&
+      (disconnectCodes.has(sqlCode) || sqlCode?.startsWith('08') || error.parent?.message === 'Connection terminated unexpectedly'))) {
+    return [503, 'База данных временно недоступна. Попробуйте позже.'];
   }
-  if (err.type === 'encoding.unsupported') {
-    return res.status(415).json({ error: 'Сжатый формат запроса не поддерживается' });
-  }
+  if (error instanceof DatabaseError && invalidValueCodes.has(sqlCode)) return [400, 'Проверьте ограничения полей'];
+  if (error instanceof DatabaseError && schemaCodes.has(sqlCode)) return [500, 'Схема базы данных не готова'];
+  if (error.code === 'REQUEST_LOG_UNAVAILABLE') return [500, 'Журнал запросов недоступен. Попробуйте позже.'];
 
-  if (err.name === 'SequelizeValidationError') {
-    return res.status(400).json({ error: err.errors[0].message });
-  }
+  const status = error.status;
+  if (Number.isInteger(status) && status >= 400 && status < 600) return [status, error.message];
+  return [500, 'Internal server error'];
+}
 
-  if (err.name === 'SequelizeUniqueConstraintError') {
-    return res.status(409).json({
-      error: err.fields?.email ? 'Email already registered' : 'Resource already exists',
+function errorHandler(error, req, res, next) {
+  if (res.headersSent) return next(error);
+  const [status, message] = getErrorResponse(error);
+  if (status >= 500) {
+    console.error('Ошибка обработки запроса:', req.method, req.route?.path, error.name, error.parent?.code || error.cause?.code || error.code);
+  }
+  if (/^\/catalog\/print\/?$/i.test(req.path) && req.accepts('html')) {
+    const title = status === 503 ? 'Каталог временно недоступен' : 'Не удалось открыть каталог';
+    return res.status(status).render('error', {
+      status, title, message: message === 'Internal server error' ? 'Повторите попытку позже.' : message,
     });
   }
-
-  if (err.name === 'ValidationError') {
-    return res.status(400).json({ error: err.message });
-  }
-
-  if (err.name === 'CastError') {
-    return res.status(400).json({ error: 'Invalid MongoDB document ID' });
-  }
-
-  if (err.name === 'MongoServerError' && err.code === 11000) {
-    return res.status(409).json({ error: 'MongoDB document already exists' });
-  }
-
-  if (!err.status || err.status >= 500) console.error(err);
-
-  return res.status(err.status || 500).json({
-    error: err.status ? err.message : 'Internal server error',
-  });
+  return res.status(status).json({ error: message });
 }
 
 module.exports = { notFoundHandler, errorHandler };

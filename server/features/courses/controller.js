@@ -1,209 +1,93 @@
-const { Op } = require('sequelize');
+const { Op, ForeignKeyConstraintError } = require('sequelize');
 const { Course, sequelize } = require('../../../db/postgres/models');
+const { statuses, searchLength } = require('./constraints.json');
 
-const ALLOWED_STATUSES = ['draft', 'published', 'archived'];
-const REQUIRED_FIELDS = ['title', 'description', 'teacher', 'durationHours'];
-const TEXT_LIMITS = { title: 255, description: 2000, teacher: 255 };
+async function getCourses(req, res) {
+  const { status, search } = req.query;
+  if (status !== undefined && !statuses.includes(status)) {
+    return res.status(400).json({ error: 'Выберите допустимый статус курса' });
+  }
+  if (search !== undefined && (typeof search !== 'string' || search.length > searchLength)) {
+    return res.status(400).json({ error: `Поисковая строка должна содержать не более ${searchLength} символов` });
+  }
 
-function parseId(rawId) {
-  const id = Number(rawId);
-  return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
+  const where = {};
+  if (status) where.status = status;
+  if (search?.trim()) {
+    const pattern = '%' + search.trim().replace(/[\\%_]/g, '\\$&') + '%';
+    where[Op.or] = ['title', 'description', 'teacher'].map((field) => ({ [field]: { [Op.iLike]: pattern } }));
+  }
+
+  const courses = await Course.findAll({ where, order: [['id', 'ASC']] });
+  return res.json({ count: courses.length, data: courses });
 }
 
-function validateCourse(body, { requireAllFields }) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return 'Request body must be a JSON object';
-  }
+const revisionTag = (course) => `"${course.version}"`;
+const notFound = (res) => res.status(404).json({ error: 'Course not found' });
 
-  if (requireAllFields) {
-    const missingField = REQUIRED_FIELDS.find(
-      (field) => body[field] === undefined || body[field] === null,
-    );
-
-    if (missingField) {
-      return `Field "${missingField}" is required`;
-    }
-  }
-
-  for (const [field, limit] of Object.entries(TEXT_LIMITS)) {
-    if (
-      body[field] !== undefined &&
-      (typeof body[field] !== 'string' || body[field].trim() === '' || body[field].trim().length > limit)
-    ) {
-      return `Поле «${field}» должно содержать от 1 до ${limit} символов`;
-    }
-  }
-
-  if (
-    body.durationHours !== undefined &&
-    (!Number.isInteger(body.durationHours) || body.durationHours < 1 || body.durationHours > 10000)
-  ) {
-    return 'Количество часов должно быть целым числом от 1 до 10 000';
-  }
-
-  if (body.status !== undefined && !ALLOWED_STATUSES.includes(body.status)) {
-    return `Field "status" must be one of: ${ALLOWED_STATUSES.join(', ')}`;
-  }
-
-  if (
-    body.startDate !== undefined &&
-    body.startDate !== null &&
-    Number.isNaN(Date.parse(body.startDate))
-  ) {
-    return 'Field "startDate" must contain a valid date';
-  }
-
-  return null;
+async function getCourseById(_req, res) {
+  const course = await Course.findByPk(res.locals.courseId);
+  if (!course) return notFound(res);
+  return res.set('ETag', revisionTag(course)).json({ data: course });
 }
 
-function getCourseData(body) {
-  const data = {
-    title: body.title.trim(),
-    description: body.description.trim(),
-    teacher: body.teacher.trim(),
-    durationHours: body.durationHours,
-    status: body.status || 'draft',
-  };
-
-  if (body.startDate !== undefined) {
-    data.startDate = body.startDate === null ? null : new Date(body.startDate);
-  }
-
-  return data;
+async function createCourse(_req, res) {
+  const course = await Course.create(res.locals.courseData);
+  return res.status(201).location(`/courses/${course.id}`).set('ETag', revisionTag(course)).json({ data: course });
 }
 
-async function getCourses(req, res, next) {
-  try {
-    const where = {};
+async function withCourseVersion(req, res, write) {
+  const expected = req.get('If-Match');
+  if (!expected) return res.status(428).json({ error: 'Передайте версию курса из ETag в заголовке If-Match' });
+  if (!/^"(0|[1-9]\d{0,9})"$/.test(expected)) return res.status(400).json({ error: 'Некорректная версия курса' });
 
-    if (req.query.status !== undefined && !ALLOWED_STATUSES.includes(req.query.status)) {
-      return res.status(400).json({ error: 'Выберите допустимый статус курса' });
-    }
-    if (req.query.search !== undefined && (typeof req.query.search !== 'string' || req.query.search.length > 120)) {
-      return res.status(400).json({ error: 'Поисковая строка должна содержать не более 120 символов' });
-    }
-    if (req.query.status) {
-      where.status = req.query.status;
-    }
+  const id = res.locals.courseId;
+  const outcome = await sequelize.transaction(async (transaction) => {
+    const course = await Course.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!course) return { status: 'missing' };
+    if (expected !== revisionTag(course)) return { status: 'changed', course };
+    return write(course, transaction);
+  });
 
-    if (req.query.search) {
-      const search = '%' + req.query.search.replace(/[\\%_]/g, '\\$&') + '%';
-      where[Op.or] = [
-        { title: { [Op.iLike]: search } },
-        { description: { [Op.iLike]: search } },
-        { teacher: { [Op.iLike]: search } },
-      ];
-    }
-
-    const courses = await Course.findAll({
-      where,
-      order: [['id', 'ASC']],
+  if (outcome.status === 'missing') return notFound(res);
+  if (outcome.status === 'changed') {
+    return res.status(409).set('ETag', revisionTag(outcome.course)).json({
+      code: 'COURSE_VERSION_CONFLICT', error: 'Курс изменился. Проверьте актуальные данные.', data: outcome.course,
     });
-
-    return res.status(200).json({ count: courses.length, data: courses });
-  } catch (error) {
-    return next(error);
   }
+  if (outcome.status === 'inUse') {
+    return res.status(409).json({ error: 'У курса есть учебная история. Архивируйте курс, чтобы сохранить данные.' });
+  }
+  if (outcome.status === 'deleted') return res.status(204).end();
+  return res.set('ETag', revisionTag(outcome.course)).json({ data: outcome.course });
 }
 
-async function getCourseById(req, res, next) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Course ID must be a positive integer' });
-  }
-
-  try {
-    const course = await Course.findByPk(id);
-    if (!course) {
-      return res.status(404).json({ error: 'Course not found' });
-    }
-
-    return res.status(200).json({ data: course });
-  } catch (error) {
-    return next(error);
-  }
+function updateCourse(req, res) {
+  return withCourseVersion(req, res, async (course, transaction) => {
+    await course.update(res.locals.courseData, { transaction });
+    return { status: 'updated', course };
+  });
 }
 
-async function createCourse(req, res, next) {
-  const validationError = validateCourse(req.body, { requireAllFields: true });
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
-
+async function deleteCourse(req, res) {
   try {
-    const course = await Course.create(getCourseData(req.body));
-    return res.status(201).location(`/courses/${course.id}`).json({ data: course });
-  } catch (error) {
-    return next(error);
-  }
-}
-
-async function updateCourse(req, res, next) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Course ID must be a positive integer' });
-  }
-
-  const validationError = validateCourse(req.body, { requireAllFields: true });
-  if (validationError) {
-    return res.status(400).json({ error: validationError });
-  }
-
-  try {
-    const [updatedCount, updatedCourses] = await Course.update(getCourseData(req.body), {
-      where: { id },
-      returning: true,
-    });
-
-    if (updatedCount === 0) {
-      return res.status(404).json({ error: 'Course not found' });
-    }
-
-    return res.status(200).json({ data: updatedCourses[0] });
-  } catch (error) {
-    return next(error);
-  }
-}
-
-async function deleteCourse(req, res, next) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    return res.status(400).json({ error: 'Course ID must be a positive integer' });
-  }
-
-  try {
-    const outcome = await sequelize.transaction(async (transaction) => {
-      const course = await Course.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!course) return 'missing';
-
+    return await withCourseVersion(req, res, async (course, transaction) => {
       const [[{ inUse }]] = await sequelize.query(`
         SELECT EXISTS (SELECT 1 FROM "ClassMeetings" WHERE "courseId" = :id)
           OR EXISTS (SELECT 1 FROM "TeachingAssignments" WHERE "courseId" = :id)
           OR EXISTS (SELECT 1 FROM "Lessons" WHERE "courseId" = :id)
           OR EXISTS (SELECT 1 FROM "Enrollments" WHERE "courseId" = :id) AS "inUse"
-      `, { replacements: { id }, transaction });
-      if (inUse) return 'inUse';
-
+      `, { replacements: { id: course.id }, transaction });
+      if (inUse) return { status: 'inUse' };
       await course.destroy({ transaction });
-      return 'deleted';
+      return { status: 'deleted' };
     });
-    if (outcome === 'missing') return res.status(404).json({ error: 'Course not found' });
-    if (outcome === 'inUse') {
-      return res.status(409).json({ error: 'У курса есть занятия, назначения или записи студентов. Архивируйте курс, чтобы сохранить данные.' });
-    }
-    return res.status(204).send();
   } catch (error) {
-    if (error.name === 'SequelizeForeignKeyConstraintError' && error.parent?.constraint === 'ClassMeetings_courseId_fkey') {
-      return res.status(409).json({ error: 'У курса есть занятия в расписании. Архивируйте курс, чтобы сохранить журнал.' });
+    if (error instanceof ForeignKeyConstraintError) {
+      return res.status(409).json({ error: 'У курса есть учебная история. Архивируйте курс, чтобы сохранить данные.' });
     }
-    return next(error);
+    throw error;
   }
 }
 
-module.exports = {
-  getCourses,
-  getCourseById,
-  createCourse,
-  updateCourse,
-  deleteCourse,
-};
+module.exports = { getCourses, getCourseById, createCourse, updateCourse, deleteCourse };

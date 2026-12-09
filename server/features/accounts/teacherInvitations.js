@@ -1,5 +1,5 @@
 const { createHash, randomBytes } = require('node:crypto');
-const bcrypt = require('bcrypt');
+const { hashPassword } = require('./passwordHash');
 const { sequelize, User } = require('../../../db/postgres/models');
 const { asAdmin, fail, rows, validId } = require('../academic/store');
 const { validatedEmail } = require('./emailCodes');
@@ -88,7 +88,7 @@ async function acceptInvitation(req, res) {
   const fields = { hash: secretHash(secret) };
   const [active] = await rows(activeInvite, fields);
   if (!active) fail(410, 'Приглашение уже использовано, отозвано или истекло');
-  const passwordHash = await bcrypt.hash(validPassword, 10);
+  const passwordHash = await hashPassword(active.email, validPassword);
 
   const email = await sequelize.transaction(async (transaction) => {
     const [invitation] = await rows(activeInvite + ' FOR UPDATE', fields, transaction);

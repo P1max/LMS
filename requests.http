@@ -79,8 +79,10 @@ GET {{baseUrl}}/courses?status=published&search=web
 ### Получить курс по ID
 GET {{baseUrl}}/courses/1
 
-### Создать курс (после миграций и seed он получит ID 3)
+### Создать курс под администратором
+# @name createCourse
 POST {{baseUrl}}/courses
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -93,7 +95,10 @@ Content-Type: application/json
 }
 
 ### Полностью обновить созданный курс
-PUT {{baseUrl}}/courses/3
+# @name updateCourse
+PUT {{baseUrl}}/courses/{{createCourse.response.body.$.data.id}}
+Authorization: Bearer {{token}}
+If-Match: {{createCourse.response.headers.ETag}}
 Content-Type: application/json
 
 {
@@ -106,10 +111,12 @@ Content-Type: application/json
 }
 
 ### Удалить созданный курс
-DELETE {{baseUrl}}/courses/3
+DELETE {{baseUrl}}/courses/{{createCourse.response.body.$.data.id}}
+Authorization: Bearer {{token}}
+If-Match: {{updateCourse.response.headers.ETag}}
 
 ### Проверить ошибку 404 после удаления
-GET {{baseUrl}}/courses/3
+GET {{baseUrl}}/courses/{{createCourse.response.body.$.data.id}}
 
 ### MongoDB: получить курсы
 GET {{baseUrl}}/mongo/courses
@@ -117,6 +124,7 @@ GET {{baseUrl}}/mongo/courses
 ### MongoDB: создать курс с вложенными занятиями
 # @name createMongoCourse
 POST {{baseUrl}}/mongo/courses
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -137,6 +145,7 @@ Content-Type: application/json
 
 ### MongoDB: добавить вложенное занятие
 POST {{baseUrl}}/mongo/courses/{{createMongoCourse.response.body.$.data._id}}/lessons
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -150,6 +159,7 @@ GET {{baseUrl}}/mongo/courses/{{createMongoCourse.response.body.$.data._id}}
 
 ### MongoDB: изменить занятие внутри массива
 PATCH {{baseUrl}}/mongo/courses/{{createMongoCourse.response.body.$.data._id}}/lessons/{{createMongoCourse.response.body.$.data.lessons[0]._id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -159,6 +169,7 @@ Content-Type: application/json
 
 ### MongoDB: изменить курс
 PUT {{baseUrl}}/mongo/courses/{{createMongoCourse.response.body.$.data._id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -171,6 +182,7 @@ GET {{baseUrl}}/mongo/courses/not-an-object-id
 
 ### MongoDB: удалить созданный курс вместе с занятиями
 DELETE {{baseUrl}}/mongo/courses/{{createMongoCourse.response.body.$.data._id}}
+Authorization: Bearer {{token}}
 
 ### Проверить ошибку 400
 POST {{baseUrl}}/courses

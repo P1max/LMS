@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const { hashPassword } = require('../server/features/accounts/passwordHash');
 const { User, sequelize } = require('../db/postgres/models');
 
 async function bootstrapAdmin() {
@@ -14,7 +14,7 @@ async function bootstrapAdmin() {
       if (existing.role !== 'admin') throw new Error('LMS_ADMIN_EMAIL belongs to a non-admin account');
       return;
     }
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await hashPassword(email, password);
     await User.create({ email, passwordHash, role: 'admin' });
   } finally {
     await sequelize.close();

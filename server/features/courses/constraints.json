@@ -1,0 +1,6 @@
+{
+  "text": { "title": 255, "description": 2000, "teacher": 255 },
+  "duration": { "min": 1, "max": 10000 },
+  "searchLength": 120,
+  "statuses": ["draft", "published", "archived"]
+}

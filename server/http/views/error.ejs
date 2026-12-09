@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · Семестр</title>
+  <style>
+    body { margin: 0; font: 1rem/1.55 system-ui, sans-serif; color: #233834; background: #f5f6f1; }
+    header { position: sticky; top: 0; padding: .8rem max(1rem, calc((100% - 42rem)/2)); background: #203a34; color: #fff; }
+    main { box-sizing: border-box; width: min(42rem, calc(100% - 2rem)); margin: 3rem auto; padding: 1.5rem; border-radius: .8rem; background: #fff; }
+    h1 { margin: .35rem 0; font-size: clamp(1.45rem, 5vw, 2.5rem); }
+    a { color: #22584d; }
+  </style>
+</head>
+<body>
+  <header>Семестр</header>
+  <main>
+    <p>HTTP <%= status %></p>
+    <h1><%= title %></h1>
+    <p><%= message %></p>
+    <a href="/catalog">Вернуться в каталог</a>
+  </main>
+</body>
+</html>

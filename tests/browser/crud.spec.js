@@ -15,10 +15,10 @@ test('CRUD курсов, групп и аудиторий сохраняет с�
   };
   const course = await admin('POST', '/courses', courseData, 201);
   const coursePath = `/courses/${course.id}`;
-  await admin('PUT', coursePath, { ...courseData, durationHours: 36 });
+  const updated = await admin('PUT', coursePath, { ...courseData, durationHours: 36 }, 200, { 'If-Match': `"${course.version}"` });
   expect(await admin('GET', coursePath)).toMatchObject({ durationHours: 36 });
   await studentApi('DELETE', coursePath, undefined, 403);
-  await admin('DELETE', coursePath, undefined, 204);
+  await admin('DELETE', coursePath, undefined, 204, { 'If-Match': `"${updated.version}"` });
   await admin('GET', coursePath, undefined, 404);
 
   const group = await admin('POST', '/academic/groups', { name: 'Группа CRUD' }, 201);

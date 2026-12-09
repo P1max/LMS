@@ -695,3 +695,10 @@ button.planning-calendar-day[aria-pressed="true"] { outline: 2px solid var(--act
   .studio :where(.admin-surface, .planning-page, .journal-page) :is(input:not([type="checkbox"]), select, textarea) { font-size: 1rem; }
   .planning-dates { max-height: none; }
 }
+
+
+.course-conflict { display: grid; gap: .7rem; overflow-wrap: anywhere; }
+.course-conflict :is(h3, p) { margin: 0; }
+.course-conflict fieldset { display: grid; gap: .5rem; min-width: 0; border: 1px solid var(--line); border-radius: .45rem; }
+.course-conflict label { display: block; }
+.course-conflict button { justify-self: start; }

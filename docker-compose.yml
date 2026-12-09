@@ -58,6 +58,7 @@ services:
       TRUST_PROXY_HOPS: 1
       LMS_SCHEDULE_TIMEZONE: ${LMS_SCHEDULE_TIMEZONE:-Europe/Minsk}
       INVITATION_ORIGIN: http://localhost:${FRONTEND_PORT:-80}
+      LMS_DIRECT_API_ORIGIN: http://localhost:${BACKEND_PORT:-5001}
       REDIS_URL: redis://redis:6379
       REGISTRATION_DOMAINS: ${REGISTRATION_DOMAINS:-}
       SMTP_HOST: mailpit

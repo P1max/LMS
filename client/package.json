@@ -17,5 +17,11 @@
   },
   "devDependencies": {
     "vite": "^7.1.4"
+  },
+  "overrides": {
+    "ws": "^8.23.1",
+    "socket.io-client": {
+      "engine.io-client": "^6.6.8"
+    }
   }
 }

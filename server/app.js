@@ -2,6 +2,10 @@ const express = require('express');
 const path = require('node:path');
 const http = require('node:http');
 const cors = require('cors');
+const helmet = require('helmet');
+const swaggerUi = require('swagger-ui-express');
+const openapi = require('./http/docs/openapi');
+const { checkWriteOrigin, corsOptions } = require('./http/middleware/browserOrigin');
 const authRoutes = require('./features/accounts/authRoutes');
 const courseRoutes = require('./features/courses/routes');
 const learningRoutes = require('./features/learning/routes');
@@ -10,7 +14,7 @@ const journalRoutes = require('./features/journal/routes');
 const discussionRoutes = require('./features/discussions/routes');
 const academicRoutes = require('./features/academic/routes');
 const { publishedCourses } = require('./features/learning/catalog');
-const requestLogger = require('./http/middleware/requestLogger');
+const { requestLogger, requireRequestLog } = require('./http/middleware/requestLogger');
 const notificationRoutes = require('./features/notifications/routes');
 const { startScheduleMailWorker } = require('./features/notifications/scheduleMail');
 const userRoutes = require('./features/accounts/userRoutes');
@@ -48,9 +52,21 @@ const PORT = Number(process.env.PORT) || 3000;
 app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS) || false);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'http', 'views'));
+app.use(helmet({
+  contentSecurityPolicy: { directives: { upgradeInsecureRequests: null, frameAncestors: ["'none'"] } },
+  frameguard: { action: 'deny' },
+  strictTransportSecurity: process.env.APP_ORIGIN?.startsWith('https://') ? undefined : false,
+}));
 app.use(requestLogger);
+app.use(cors(corsOptions));
+app.use(checkWriteOrigin);
 app.use(express.json({ limit: '100kb', inflate: false }));
-app.use(cors({ origin: process.env.APP_ORIGIN || '*' }));
+
+app.get('/docs/openapi.json', (_req, res) => res.json(openapi));
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(null, {
+  customSiteTitle: 'Семестр · REST API',
+  swaggerOptions: { url: './openapi.json', validatorUrl: null, persistAuthorization: false, docExpansion: 'list' },
+}));
 
 app.use('/auth', authRoutes);
 app.use('/', userRoutes);
@@ -82,7 +98,7 @@ app.get('/', (req, res) => {
   });
 });
 
-app.get('/catalog/print', async (_req, res) => {
+app.get('/catalog/print', requireRequestLog, async (_req, res) => {
   res.render('catalog', { courses: await publishedCourses() });
 });
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import PageBanner from '../../components/PageBanner.jsx';
+import CourseConflict from './CourseConflict.jsx';
 import {
   addCourse,
   fetchCourses,
@@ -17,10 +18,30 @@ const emptyForm = {
   startDate: '',
 };
 
+function courseForm(course) {
+  return {
+    title: course.title, description: course.description, teacher: course.teacher,
+    durationHours: String(course.durationHours), status: course.status, startDate: course.startDate?.slice(0, 10) ?? '',
+  };
+}
+
+function coursePayload(form) {
+  return {
+    title: form.title.trim(), description: form.description.trim(), teacher: form.teacher.trim(),
+    durationHours: Number(form.durationHours), status: form.status, startDate: form.startDate || null,
+  };
+}
+
+function versionConflict(error) {
+  const response = error.response?.data;
+  return response?.code === 'COURSE_VERSION_CONFLICT' ? response.data : null;
+}
+
 function CourseManagement() {
   const [courses, setCourses] = useState([]);
   const [form, setForm] = useState(emptyForm);
-  const [editingId, setEditingId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [conflict, setConflict] = useState(null);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filter, setFilter] = useState('all');
@@ -76,8 +97,31 @@ function CourseManagement() {
 
   function resetForm() {
     setForm(emptyForm);
-    setEditingId(null);
+    setEditing(null);
+    setConflict(null);
     setFormError('');
+  }
+
+  function applyConflict(latest, merged) {
+    setEditing(latest);
+    setForm(merged);
+    setConflict(null);
+    setNotice('Проверьте объединённые поля и сохраните изменения.');
+  }
+
+  function compareEdits(latest) {
+    const original = courseForm(editing);
+    const current = courseForm(latest);
+    const merged = { ...current };
+    const fields = [];
+    for (const key of Object.keys(current)) {
+      if (form[key].trim() === original[key].trim() || form[key].trim() === current[key].trim()) continue;
+      if (current[key].trim() === original[key].trim()) merged[key] = form[key];
+      else fields.push({ key, saved: current[key], draft: form[key] });
+    }
+    setCourses((items) => items.map((item) => item.id === latest.id ? latest : item));
+    if (fields.length) setConflict({ latest, merged, fields });
+    else applyConflict(latest, merged);
   }
 
   async function handleSubmit(event) {
@@ -85,73 +129,33 @@ function CourseManagement() {
     setNotice('');
     setError('');
     setFormError('');
-
-    if (!form.title.trim() || !form.teacher.trim() || !form.description.trim() || !form.durationHours) {
+    if (['title', 'teacher', 'description', 'durationHours'].some((key) => !form[key].trim())) {
       setFormError('Заполните название, описание, преподавателя и количество часов.');
       return;
     }
 
-    const courseData = {
-      title: form.title.trim(),
-      description: form.description.trim(),
-      teacher: form.teacher.trim(),
-      durationHours: Number(form.durationHours),
-      status: form.status,
-      startDate: form.startDate || null,
-    };
-
-    setSaving(true);
-
-    if (editingId !== null) {
-      const previousCourse = courses.find((course) => course.id === editingId);
-      const optimisticCourse = { ...previousCourse, ...courseData };
-      setCourses((currentCourses) =>
-        currentCourses.map((course) =>
-          course.id === editingId ? optimisticCourse : course,
-        ),
-      );
-
-      try {
-        const savedCourse = await updateCourse(editingId, courseData);
-        setCourses((currentCourses) =>
-          currentCourses.map((course) =>
-            course.id === editingId ? savedCourse : course,
-          ),
-        );
-        setNotice('Курс обновлён.');
-        resetForm();
-      } catch (requestError) {
-        setCourses((currentCourses) =>
-          currentCourses.map((course) =>
-            course.id === editingId ? previousCourse : course,
-          ),
-        );
-        setFormError(getApiError(requestError));
-      } finally {
-        setSaving(false);
+    const data = coursePayload(form);
+    let changes = data;
+    if (editing) {
+      const baseline = coursePayload(courseForm(editing));
+      changes = Object.fromEntries(Object.entries(data).filter(([key, value]) => value !== baseline[key]));
+      if (!Object.keys(changes).length) {
+        setNotice('В курсе нет изменений.');
+        return;
       }
-
-      return;
     }
 
-    const temporaryId = `temporary-${Date.now()}`;
-    const optimisticCourse = { id: temporaryId, ...courseData };
-    setCourses((currentCourses) => [...currentCourses, optimisticCourse]);
-
+    setSaving(true);
     try {
-      const savedCourse = await addCourse(courseData);
-      setCourses((currentCourses) =>
-        currentCourses.map((course) =>
-          course.id === temporaryId ? savedCourse : course,
-        ),
-      );
-      setNotice('Курс добавлен.');
+      if (editing) await updateCourse(editing.id, changes, editing.version);
+      else await addCourse(data);
       resetForm();
+      setReloadKey((key) => key + 1);
+      setNotice(editing ? 'Курс обновлён.' : 'Курс добавлен.');
     } catch (requestError) {
-      setCourses((currentCourses) =>
-        currentCourses.filter((course) => course.id !== temporaryId),
-      );
-      setFormError(getApiError(requestError));
+      const latest = versionConflict(requestError);
+      if (editing && latest) compareEdits(latest);
+      else setFormError(getApiError(requestError));
     } finally {
       setSaving(false);
     }
@@ -161,37 +165,40 @@ function CourseManagement() {
     if (!window.confirm(`Удалить курс «${course.title}»?`)) return;
     setNotice('');
     setError('');
-    setCourses((currentCourses) =>
-      currentCourses.filter((currentCourse) => currentCourse.id !== course.id),
-    );
-
+    setSaving(true);
     try {
-      await removeCourse(course.id);
+      await removeCourse(course.id, course.version);
+      if (editing?.id === course.id) resetForm();
+      setReloadKey((key) => key + 1);
       setNotice('Курс удалён.');
     } catch (requestError) {
-      setCourses((currentCourses) => [...currentCourses, course]);
-      setError(getApiError(requestError));
+      const latest = versionConflict(requestError);
+      if (latest) setCourses((items) => items.map((item) => item.id === latest.id ? latest : item));
+      setError(latest ? 'Курс изменился. Проверьте карточку и подтвердите удаление ещё раз.' : getApiError(requestError));
+    } finally {
+      setSaving(false);
     }
   }
 
   function startEditing(course) {
-    setEditingId(course.id);
-    setForm({
-      title: course.title,
-      description: course.description,
-      teacher: course.teacher,
-      durationHours: String(course.durationHours),
-      status: course.status,
-      startDate: course.startDate ? course.startDate.slice(0, 10) : '',
-    });
+    setEditing(course);
+    setForm(courseForm(course));
+    setConflict(null);
+    setFormError('');
+    setNotice('');
   }
 
   return (
     <main className="studio-container course-management">
       <PageBanner title="Управление курсами" />
       <section className="card">
-        <h2>{editingId === null ? 'Добавить курс' : 'Редактировать курс'}</h2>
-        <form className="course-form" onSubmit={handleSubmit}>
+        <h2>{!editing ? 'Добавить курс' : 'Редактировать курс'}</h2>
+        {conflict && <CourseConflict key={conflict.latest.version} conflicts={conflict.fields} onResolve={(choices) => {
+          const merged = { ...conflict.merged };
+          for (const { key, draft, saved } of conflict.fields) merged[key] = choices[key] === 'draft' ? draft : saved;
+          applyConflict(conflict.latest, merged);
+        }} />}
+        {!conflict && <form className="course-form" onSubmit={handleSubmit}>
           <label>
             Название
             <input name="title" maxLength={255} value={form.title} onChange={handleChange} />
@@ -253,17 +260,17 @@ function CourseManagement() {
             <button type="submit" disabled={saving}>
               {saving
                 ? 'Сохранение...'
-                : editingId === null
+                : !editing
                   ? 'Добавить курс'
                   : 'Сохранить изменения'}
             </button>
-            {editingId !== null && (
-              <button type="button" className="secondary" onClick={resetForm}>
+            {editing && (
+              <button type="button" className="secondary" disabled={saving} onClick={resetForm}>
                 Отмена
               </button>
             )}
           </div>
-        </form>
+        </form>}
       </section>
 
       <section className="card">
@@ -328,10 +335,10 @@ function CourseManagement() {
                     </small>
                   </div>
                   <div className="item-actions">
-                    <button className="secondary" onClick={() => startEditing(course)}>
+                    <button className="secondary" disabled={saving} onClick={() => startEditing(course)}>
                       Изменить
                     </button>
-                    <button className="danger" onClick={() => handleDelete(course)}>
+                    <button className="danger" disabled={saving} onClick={() => handleDelete(course)}>
                       Удалить
                     </button>
                   </div>

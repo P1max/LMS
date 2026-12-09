@@ -61,13 +61,13 @@ export async function addCourse(course) {
   return response.data.data;
 }
 
-export async function updateCourse(id, course) {
-  const response = await api.put(`/courses/${id}`, course);
+export async function updateCourse(id, course, version) {
+  const response = await api.patch(`/courses/${id}`, course, { headers: { 'If-Match': `"${version}"` } });
   return response.data.data;
 }
 
-export async function removeCourse(id) {
-  await api.delete(`/courses/${id}`);
+export async function removeCourse(id, version) {
+  await api.delete(`/courses/${id}`, { headers: { 'If-Match': `"${version}"` } });
 }
 
 export async function register(credentials) {

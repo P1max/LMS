@@ -17,6 +17,7 @@ import AcceptTeacherInvite from './features/profile/AcceptTeacherInvite.jsx';
 import EmailAccess from './features/profile/EmailAccess.jsx';
 import StudentDashboard from './features/student/StudentDashboard.jsx';
 import Catalog from './features/learning/Catalog.jsx';
+import { CourseFavoritesProvider } from './features/learning/CourseFavorites.jsx';
 import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
 import './studio.css';
 
@@ -181,6 +182,7 @@ export default function Studio() {
           ) : <Link to="/login">Войти</Link>}</div>
         </header>
         <div id="studio-content" tabIndex={-1}>
+          <CourseFavoritesProvider accountId={accountId}>
           <Routes>
             <Route path="/" element={account?.role === 'student' ? <Navigate to="/student" replace /> : <Navigate to="/catalog" replace />} />
             <Route path="/catalog" element={<Catalog account={account} />} />
@@ -214,6 +216,7 @@ export default function Studio() {
             <Route path="/manage" element={profileLoading ? loadingView : account?.role === 'admin' ? <CourseManagement /> : <Navigate to="/" replace />} />
             <Route path="*" element={<main className="studio-container"><h1>Страница не найдена</h1><Link to="/catalog">Перейти в каталог</Link></main>} />
           </Routes>
+          </CourseFavoritesProvider>
         </div>
       </div>
     </NotificationsProvider>

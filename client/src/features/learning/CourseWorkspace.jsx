@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { getApiError, putLearningData } from '../../api.js';
 import { useResource } from '../../useResource.js';
 import LessonMaterial from './LessonMaterial.jsx';
+import { FavoriteCourseButton } from './CourseFavorites.jsx';
 
 function GroupInsights({ courseId, base, account }) {
   const [revision, setRevision] = useState(0);
@@ -83,7 +84,9 @@ export default function CourseWorkspace({ courseId, lessonId, account }) {
   return (
     <main className="studio-container workspace">
       <Link className="back-to-catalog" to="/catalog">Каталог курсов</Link>
-      <PageBanner title={course.title} description={`${course.teacher} · ${course.durationHours} ч.`} />
+      <PageBanner title={course.title} description={`${course.teacher} · ${course.durationHours} ч.`}>
+        {account && <FavoriteCourseButton course={course} />}
+      </PageBanner>
       <div className="workspace-grid">
         <aside className="syllabus">
           <h2>Программа курса</h2>
