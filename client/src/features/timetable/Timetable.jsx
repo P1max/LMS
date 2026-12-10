@@ -112,6 +112,8 @@ export default function Timetable({ account }) {
       const options = new Map(meetings.filter((meeting) => meeting[key]).map((meeting) => [String(meeting[key]), meeting[title]]));
       const chosen = filters[key];
       if (chosen?.value && !options.has(chosen.value)) options.set(chosen.value, chosen.label);
+      // Свою группу студенту и себя преподавателю выбирать незачем: такие фильтры скрыты.
+      if ((key === 'groupId' && account.role === 'student') || (key === 'teacherId' && account.role === 'teacher')) return null;
       return <label key={key}><span id={`week-filter-${key}`}>{label}</span><select name={key} aria-labelledby={`week-filter-${key}`} value={chosen?.value || ''} onChange={(event) => {
         const value = event.target.value;
         setFilters((previous) => ({ ...previous, [key]: value ? { value, label: options.get(value) } : null }));
@@ -120,9 +122,9 @@ export default function Timetable({ account }) {
         {Array.from(options).sort((a, b) => a[1].localeCompare(b[1], 'ru')).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select></label>;
     })}
-    <label><span id="week-filter-subgroup">Подгруппа</span><select name="subgroup" aria-labelledby="week-filter-subgroup" value={filters.subgroup || ''} onChange={(event) => setFilters((previous) => ({ ...previous, subgroup: event.target.value }))}>
+    {account.role !== 'student' && <label><span id="week-filter-subgroup">Подгруппа</span><select name="subgroup" aria-labelledby="week-filter-subgroup" value={filters.subgroup || ''} onChange={(event) => setFilters((previous) => ({ ...previous, subgroup: event.target.value }))}>
       <option value="">Все</option><option value="1">Первая и общие пары</option><option value="2">Вторая и общие пары</option>
-    </select></label>
+    </select></label>}
     {activeFilters && <button className="studio-outline" type="button" onClick={() => setFilters({})}>Сбросить</button>}
   </div>;
 

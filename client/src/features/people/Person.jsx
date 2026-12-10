@@ -29,7 +29,7 @@ function Stat({ value, label, tone = '' }) {
 
 function Progress({ progress }) {
   const visited = progress.present + progress.late;
-  const marked = visited + progress.absent + progress.excused;
+  const marked = visited + progress.absent; // уважительные пропуски не снижают посещаемость, как в stats.js
   return <section className="profile-card" aria-label="Успеваемость">
     <h2>Успеваемость</h2>
     <div className="person-stats">

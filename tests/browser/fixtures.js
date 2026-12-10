@@ -72,7 +72,7 @@ async function setupSchedule(request, { withMeetings = true } = {}) {
     adminApi('PUT', `/academic/groups/${group.id}/assignments/${course.id}`, { teacherId: teacher.user.id }),
     adminApi('PUT', `/academic/groups/${group.id}/assignments/${otherCourse.id}`, { teacherId: secondTeacher.user.id }),
   ]);
-  if (!withMeetings) return { group, course, firstStudent, secondStudent };
+  if (!withMeetings) return { adminToken: admin.token, group, course, teacher, firstStudent, secondStudent };
 
   const building = await adminApi('POST', '/facilities/buildings', { name: 'Главный корпус' }, 201);
   const makeRoom = (number) => adminApi('POST', '/facilities/rooms', { buildingId: building.id, number, capacity: 30 }, 201);

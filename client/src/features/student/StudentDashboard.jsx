@@ -36,7 +36,7 @@ function Upcoming({ meetings }) {
 
 function Grades({ grades }) {
   return <section className="student-panel" id="student-grades" aria-labelledby="grades-label">
-    <header className="student-panel-heading"><h2 id="grades-label">Последние оценки</h2><Link to="/schedule?marks=grades">Все оценки</Link></header>
+    <header className="student-panel-heading"><h2 id="grades-label">Последние оценки</h2><Link to="/grades">Успеваемость</Link></header>
     {!grades.length && <p className="student-empty">Оценок пока нет.</p>}
     <ul className="student-results">{grades.map(({ id, title, courseTitle, grade, gradedAt }) => (
       <li key={id}>
