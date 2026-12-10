@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import PageBanner from '../../components/PageBanner.jsx';
-import { getData } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import PageBanner from '../../shared/PageBanner.jsx';
+import { getData } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 import MeetingEditor from './MeetingEditor.jsx';
 import MeetingList from './MeetingList.jsx';
 import ScheduleAudit from './ScheduleAudit.jsx';

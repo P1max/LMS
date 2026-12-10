@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import PageBanner from '../../components/PageBanner.jsx';
-import { useResource } from '../../useResource.js';
+import PageBanner from '../../shared/PageBanner.jsx';
+import { useResource } from '../../shared/useResource.js';
 import { campusInputDate } from '../facilities/time.js';
 import MeetingList from '../journal/MeetingList.jsx';
 import { attendanceLabels } from '../journal/meetingLabels.js';

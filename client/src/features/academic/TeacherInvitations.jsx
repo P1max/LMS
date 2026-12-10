@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { getApiError, saveData } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import { getApiError, saveData } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 
 const listPath = '/academic/teacher-invitations';
 const labels = { pending: 'Ожидает', accepted: 'Принято', expired: 'Истекло', revoked: 'Отозвано' };

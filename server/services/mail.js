@@ -1,5 +1,5 @@
 const nodemailer = require('nodemailer');
-const { fail } = require('../academic/store');
+const { fail } = require('../features/academic/store');
 
 const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM, SMTP_TLS_MODE } = process.env;
 const transport = SMTP_HOST && SMTP_FROM ? nodemailer.createTransport({

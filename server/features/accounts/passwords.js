@@ -2,7 +2,7 @@ const { hashPassword, verifyPassword } = require('./passwordHash');
 const { User } = require('../../../db/postgres/models');
 const { academicWrite, fail } = require('../academic/store');
 const { validatedEmail, sendEmailCode, confirmEmailCode, limitLogin, codeSeconds, resendSeconds } = require('./emailCodes');
-const { redisReady } = require('./redis');
+const { redisReady } = require('../../services/redis');
 
 function newPassword(value) {
   if (typeof value !== 'string' || value.length < 8 || Buffer.byteLength(value) > 72) {

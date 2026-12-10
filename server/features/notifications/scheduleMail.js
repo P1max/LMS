@@ -1,6 +1,6 @@
 const { DateTime } = require('luxon');
 const { rows } = require('../academic/store');
-const { mailConfigured, sendMail } = require('../accounts/mail');
+const { mailConfigured, sendMail } = require('../../services/mail');
 const { scheduleZone } = require('../journal/scheduleTime');
 
 const maxAttempts = 5;

@@ -3,9 +3,9 @@ const { hashPassword } = require('./passwordHash');
 const { sequelize, User } = require('../../../db/postgres/models');
 const { asAdmin, fail, rows, validId } = require('../academic/store');
 const { validatedEmail } = require('./emailCodes');
-const { requireMail, sendMail } = require('./mail');
+const { requireMail, sendMail } = require('../../services/mail');
 const { newPassword } = require('./passwords');
-const { limit, redisReady } = require('./redis');
+const { limit, redisReady } = require('../../services/redis');
 
 const secretHash = (secret) => createHash('sha256').update(secret).digest('hex');
 

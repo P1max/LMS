@@ -14,6 +14,7 @@ export POSTGRES_DB="lms_test"
 export LMS_ADMIN_EMAIL="admin@semester.test"
 export LMS_SCHEDULE_TIMEZONE="Europe/Minsk"
 export REGISTRATION_DOMAINS=""
+export LMS_RATE_LIMIT_SCALE=20
 POSTGRES_PASSWORD="$(node -p "require('node:crypto').randomBytes(18).toString('hex')")"
 JWT_SECRET="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
 LMS_ADMIN_PASSWORD="$(node -p "require('node:crypto').randomBytes(18).toString('hex')")"

@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import PageBanner from '../../components/PageBanner.jsx';
+import PageBanner from '../../shared/PageBanner.jsx';
 import { io } from 'socket.io-client';
 import { Link } from 'react-router-dom';
-import { getApiError, putLearningData } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import { getApiError, putLearningData } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 import LessonMaterial from './LessonMaterial.jsx';
 import { FavoriteCourseButton } from './CourseFavorites.jsx';
 

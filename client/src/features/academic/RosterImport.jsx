@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getApiError, saveData } from '../../api.js';
+import { getApiError, saveData } from '../../shared/api.js';
 
 const labels = {
   ready: 'Можно добавить',

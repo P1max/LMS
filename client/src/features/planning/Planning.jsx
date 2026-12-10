@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import PageBanner from '../../components/PageBanner.jsx';
+import PageBanner from '../../shared/PageBanner.jsx';
 import { Link } from 'react-router-dom';
-import { getApiError, getData, saveData } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import { getApiError, getData, saveData } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 import SeriesBuilder from './SeriesBuilder.jsx';
 
 const path = '/journal/planning';

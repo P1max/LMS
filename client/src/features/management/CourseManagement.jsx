@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import PageBanner from '../../components/PageBanner.jsx';
+import PageBanner from '../../shared/PageBanner.jsx';
 import CourseConflict from './CourseConflict.jsx';
 import {
   addCourse,
@@ -7,7 +7,7 @@ import {
   getApiError,
   removeCourse,
   updateCourse,
-} from '../../api.js';
+} from '../../shared/api.js';
 
 const emptyForm = {
   title: '',

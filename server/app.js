@@ -26,9 +26,9 @@ const DiscussionMessage = require('../db/mongo/models/discussionMessage');
 const { attachChat } = require('./realtime/chat');
 const { attachLearningUpdates } = require('./realtime/learning');
 
-const { connectRedis, redisReady } = require('./features/accounts/redis');
+const { connectRedis, redisReady } = require('./services/redis');
 const { validateTimeZone } = require('./features/journal/scheduleTime');
-const { checkMailConfig } = require('./features/accounts/mail');
+const { checkMailConfig } = require('./services/mail');
 
 const app = express();
 const server = http.createServer(app);
@@ -71,7 +71,7 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(null, {
 
 app.use('/auth', authRoutes);
 app.use('/', userRoutes);
-app.use('/people', require('./features/accounts/people'));
+app.use('/people', require('./features/people/routes'));
 app.use('/mongo/courses', mongoCourseRoutes);
 
 app.get('/health', async (req, res) => {

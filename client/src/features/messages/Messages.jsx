@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { getApiError, getData, saveData } from '../../api.js';
+import { getApiError, getData, saveData } from '../../shared/api.js';
 import { Avatar } from '../profile/Profile.jsx';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000';

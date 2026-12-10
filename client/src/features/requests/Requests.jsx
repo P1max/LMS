@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import PageBanner from '../../components/PageBanner.jsx';
-import { getApiError, saveData } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import PageBanner from '../../shared/PageBanner.jsx';
+import { getApiError, saveData } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 import { showDate } from '../journal/meetingLabels.js';
 import RoomFinder from '../facilities/RoomFinder.jsx';
 

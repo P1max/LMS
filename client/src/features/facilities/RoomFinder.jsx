@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useResource } from '../../useResource.js';
+import { useResource } from '../../shared/useResource.js';
 import { campusInputDate } from './time.js';
 
 export default function RoomFinder({ buildings, zone, revision, accountId, pickPath = '/journal', pickLabel = 'Выбрать для пары' }) {

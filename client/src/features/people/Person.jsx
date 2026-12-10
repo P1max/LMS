@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import PageBanner from '../../components/PageBanner.jsx';
-import { getPersonAvatar } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import PageBanner from '../../shared/PageBanner.jsx';
+import { getPersonAvatar } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 import { Avatar } from '../profile/Profile.jsx';
 import { attendanceLabels, showDate } from '../journal/meetingLabels.js';
 

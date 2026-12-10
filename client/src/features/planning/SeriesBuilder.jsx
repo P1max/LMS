@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { getApiError, saveData } from '../../api.js';
+import { getApiError, saveData } from '../../shared/api.js';
 
 const base = '/journal/planning';
 const frequencies = [

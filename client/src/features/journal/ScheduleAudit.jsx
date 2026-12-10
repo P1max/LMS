@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { getApiError } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import { getApiError } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 import { campusInputDate } from '../facilities/time.js';
 
 const issueLabels = {

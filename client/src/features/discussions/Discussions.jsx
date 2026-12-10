@@ -1,10 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import PageBanner from '../../components/PageBanner.jsx';
+import PageBanner from '../../shared/PageBanner.jsx';
 import { Link, useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
-import { getApiError, getData } from '../../api.js';
+import { getApiError, getData } from '../../shared/api.js';
 import DiscussionInsights from './DiscussionInsights.jsx';
-import { useResource } from '../../useResource.js';
+import { useResource } from '../../shared/useResource.js';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000';
 const roleLabels = { teacher: 'Преподаватель', admin: 'Администратор' };

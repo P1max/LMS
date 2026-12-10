@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useResource } from '../../useResource.js';
+import { useResource } from '../../shared/useResource.js';
 
 export default function DiscussionInsights({ path, revision, accountId }) {
   const [open, setOpen] = useState(false);

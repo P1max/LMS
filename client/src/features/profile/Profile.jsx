@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import PageBanner from '../../components/PageBanner.jsx';
-import { getApiError, getAvatar, saveData, uploadAvatar } from '../../api.js';
+import PageBanner from '../../shared/PageBanner.jsx';
+import { getApiError, getAvatar, saveData, uploadAvatar } from '../../shared/api.js';
 
 const roles = { student: 'Студент', teacher: 'Преподаватель', admin: 'Администратор' };
 
