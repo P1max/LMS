@@ -182,7 +182,7 @@ export default function App() {
             {account?.role === 'student' && <NavLink to="/grades">Успеваемость</NavLink>}
             {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
             {canEditMaterials && <NavLink to="/gradebook">Ведомость</NavLink>}
-            {canEditMaterials && <NavLink to="/requests">Заявки</NavLink>}
+            {canEditMaterials && <NavLink to="/requests">Бронирование</NavLink>}
             {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
             {account?.role === 'admin' && <NavLink to="/academic">Группы</NavLink>}
             {account?.role === 'admin' && <NavLink to="/facilities">Аудитории</NavLink>}

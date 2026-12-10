@@ -110,13 +110,15 @@ const topics = {
   math: ['Пределы', 'Производная', 'Интегралы', 'Числовые ряды'],
 };
 // [день недели, время, курс, аудитория, тип]
+// Последний элемент — учебные недели четырёхнедельного цикла, в которые идёт пара (по умолчанию каждую неделю).
 const timetable = {
-  'ИС-21': [[1, '10:35', 'db', '101', 'Лекция'], [1, '12:25', 'eng', '205', 'Практика'], [2, '10:35', 'algo', '210', 'Лекция'],
-    [3, '12:25', 'db', '210', 'Лабораторная'], [4, '14:00', 'eng', '205', 'Практика'], [5, '10:35', 'web', '302', 'Практика']],
+  'ИС-21': [[1, '10:35', 'db', '101', 'Лекция'], [1, '12:25', 'eng', '205', 'Практика', [1, 3]], [2, '10:35', 'algo', '210', 'Лекция'],
+    [2, '12:25', 'algo', '210', 'Лабораторная', [2, 4]], [3, '12:25', 'db', '210', 'Лабораторная', [1, 2]],
+    [4, '14:00', 'eng', '205', 'Практика'], [5, '10:35', 'web', '302', 'Практика']],
   'ИС-22': [[1, '09:00', 'math', '101', 'Лекция'], [1, '10:35', 'web', '417', 'Практика'], [2, '09:00', 'db', '101', 'Лекция'],
-    [3, '10:35', 'math', '101', 'Практика'], [4, '12:25', 'web', '417', 'Лабораторная'], [5, '09:00', 'db', '210', 'Лабораторная']],
-  'ПИ-21': [[1, '12:25', 'algo', '210', 'Лекция'], [2, '12:25', 'eng', '205', 'Практика'], [3, '09:00', 'math', '101', 'Лекция'],
-    [4, '10:35', 'algo', '210', 'Лабораторная'], [5, '12:25', 'eng', '205', 'Практика']],
+    [3, '10:35', 'math', '101', 'Практика', [2, 4]], [4, '12:25', 'web', '417', 'Лабораторная'], [5, '09:00', 'db', '210', 'Лабораторная', [1, 3]]],
+  'ПИ-21': [[1, '12:25', 'algo', '210', 'Лекция'], [2, '12:25', 'eng', '205', 'Практика', [1, 3]], [3, '09:00', 'math', '101', 'Лекция'],
+    [4, '10:35', 'algo', '210', 'Лабораторная', [3]], [5, '12:25', 'eng', '205', 'Практика']],
 };
 
 async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend }) {
@@ -213,11 +215,15 @@ async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend 
     ...(groupName === 'ИС-21' ? [leader.id, student.id, secondStudent.id] : [])];
   const pick = random(20261210);
   const monday = today.startOf('week');
+  // Семестр начинается 1 сентября; номер учебной недели считается так же, как на сервере.
+  const termStart = DateTime.fromISO(`${today.year}-09-01`, { zone }).startOf('week');
+  const studyWeek = (date) => ((Math.round(date.startOf('week').diff(termStart, 'weeks').weeks) % 4) + 4) % 4 + 1;
   let created = 0;
   for (const weekOffset of [-3, -2, -1, 0, 1]) {
     for (const [groupName, slots] of Object.entries(timetable)) {
-      for (const [index, [weekday, time, key, roomKey, kind]] of slots.entries()) {
+      for (const [index, [weekday, time, key, roomKey, kind, weeks = [1, 2, 3, 4]]] of slots.entries()) {
         const date = monday.plus({ weeks: weekOffset, days: weekday - 1 });
+        if (!weeks.includes(studyWeek(date))) continue;
         const title = `${kind}: ${topics[key][(weekOffset + 3 + index) % topics[key].length]}`;
         let meeting;
         try {
@@ -245,20 +251,19 @@ async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend 
 
   const nextWeek = monday.plus({ weeks: 1 });
   const ivanov = teacherApis[ids.get('ivanov@semester.test')];
-  const pendingRequest = await teacher.request('POST', '/journal/requests', {
+  const booked = await teacher.request('POST', '/journal/requests', {
     groupId: group.id, courseId: course.id, title: 'Консультация по курсовым проектам', startsAt: `${nextWeek.plus({ days: 2 }).toISODate()}T15:35`,
     durationMinutes: 80, roomId: otherRoom.id, comment: 'Студенты просили разобрать вопросы перед защитой',
   }).catch(() => null);
-  const approved = await ivanov('POST', '/journal/requests', {
+  const extra = await ivanov('POST', '/journal/requests', {
     groupId: groups['ИС-22'].id, courseId: courses.db.id, title: 'Дополнительная лабораторная по SQL',
     startsAt: `${nextWeek.plus({ days: 3 }).toISODate()}T15:35`, durationMinutes: 80, roomId: rooms[210].id, comment: '',
   }).catch(() => null);
-  if (approved) await admin('POST', `/journal/requests/${approved.id}/approve`, {});
-  const rejected = await ivanov('POST', '/journal/requests', {
+  const cancelled = await ivanov('POST', '/journal/requests', {
     groupId: groups['ПИ-21'].id, courseId: courses.algo.id, title: 'Отработка пропущенной лекции',
-    startsAt: `${nextWeek.plus({ days: 5 }).toISODate()}T09:00`, durationMinutes: 80, roomId: rooms[101].id, comment: 'В субботу',
+    startsAt: `${nextWeek.plus({ days: 4 }).toISODate()}T15:35`, durationMinutes: 80, roomId: rooms[101].id, comment: '',
   }).catch(() => null);
-  if (rejected) await admin('POST', `/journal/requests/${rejected.id}/reject`, { note: 'В субботу корпус закрыт, выберите будний день' });
+  if (cancelled) await ivanov('DELETE', `/journal/requests/${cancelled.id}`).catch(() => null);
 
   await backend('messages', [
     { from: 'student@semester.test', to: 'teacher@semester.test', text: 'Мария Сергеевна, здравствуйте! Можно сдать лабораторную по сеткам в четверг?', minutesAgo: 300 },
@@ -279,7 +284,7 @@ async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend 
     `Дневное расписание: ${origin}/schedule/week?week=${day}&view=day`,
     `Журнал ближайшей пары: ${origin}/journal/${upcoming.id}`,
     `Кабинет студента: ${origin}/student`,
-    `Заявки на пары: ${origin}/requests`,
+    `Бронирование аудиторий: ${origin}/requests`,
     `Сообщения: ${origin}/messages`,
     `Обсуждение группы: ${origin}/discussions/groups/${group.id}/courses/${course.id}`,
     '',
@@ -292,7 +297,7 @@ async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend 
     '  Студенты ИС-22: is22-1 … is22-8@semester.test (is22-1 — староста)',
     '  Студенты ПИ-21: pi21-1 … pi21-7@semester.test (pi21-2 — староста)',
     '',
-    `Создано пар в сетке: ${created}. Заявки: ${[pendingRequest && 'одна ждёт решения', approved && 'одна одобрена', rejected && 'одна отклонена'].filter(Boolean).join(', ')}.`,
+    `Создано пар в сетке: ${created}. Брони: ${[booked, extra].filter(Boolean).length} активные, ${cancelled ? 1 : 0} отменённая.`,
     term ? 'Семестр «Осенний семестр 2026» создан: в «Планировании семестра» можно загрузить праздники Беларуси из Nager.Date.' : '',
     '',
     'Откройте каждую роль в отдельном профиле браузера.',

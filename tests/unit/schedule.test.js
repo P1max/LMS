@@ -16,6 +16,15 @@ describe('Правила повторения', () => {
     expect(dates(frequency, '2027-03-31')).toEqual(expected);
   });
 
+  test('четырёхнедельный цикл: пара только в отмеченные учебные недели', () => {
+    const cycle = (weeks, startsAt = '2027-03-03T09:00') =>
+      expandRule({ startsAt, frequency: 'cycle', weeks }, term, new Map()).map(({ day }) => day).slice(0, 4);
+    expect(cycle([1, 3])).toEqual(['2027-03-03', '2027-03-17', '2027-03-31', '2027-04-14']);
+    expect(cycle([2], '2027-03-10T09:00')).toEqual(['2027-03-10', '2027-04-07', '2027-05-05']);
+    expect(() => cycle([])).toThrow('учебную неделю');
+    expect(() => cycle([5])).toThrow('учебную неделю');
+  });
+
   test('ежемесячный повтор сохраняет номер дня недели в месяце', () => {
     expect(dates('monthly', '2027-05-31')).toEqual(['2027-03-03', '2027-04-07', '2027-05-05']);
     expect(dates('monthly', '2027-05-31', '2027-03-31T09:00')).toEqual(['2027-03-31']);

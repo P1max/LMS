@@ -2,17 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getApiError, saveData } from '../../shared/api.js';
 
 const base = '/journal/planning';
-const frequencies = [
-  ['weekly', 'Каждую неделю'],
-  ['odd', 'По нечётным неделям семестра'],
-  ['even', 'По чётным неделям семестра'],
-  ['everyFour', 'Каждые четыре недели'],
-  ['monthly', 'Каждый месяц в тот же по счёту день недели'],
-  ['monthlyLast', 'Последний такой день недели каждого месяца'],
-];
 const labels = { ready: 'Добавится', conflict: 'Пересечение', skipped: 'Пропуск', existing: 'Уже есть', invalid: 'Ошибка' };
 const localeDate = new Intl.DateTimeFormat('ru', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const emptyRule = (id) => ({ id, courseId: '', roomId: '', title: '', subgroup: '', startsAt: '', endsOn: '', durationMinutes: '90', frequency: 'weekly' });
+const emptyRule = (id) => ({ id, courseId: '', roomId: '', title: '', subgroup: '', startsAt: '', endsOn: '', durationMinutes: '90', frequency: 'cycle', weeks: [1, 2, 3, 4] });
 
 function RuleEditor({ rule, index, term, courses, rooms, edit, remove, busy }) {
   return <fieldset className="planning-rule" disabled={busy}>
@@ -26,9 +18,14 @@ function RuleEditor({ rule, index, term, courses, rooms, edit, remove, busy }) {
       <option value="">Выберите аудиторию</option>
       {rooms.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
     </select></label>
-    <label className="planning-wide">Как повторять<select value={rule.frequency} onChange={(event) => edit('frequency', event.target.value)}>
-      {frequencies.map(([value, caption]) => <option key={value} value={value}>{caption}</option>)}
-    </select></label>
+    {/* Расписание повторяется циклом из четырёх учебных недель; внутри цикла пары могут отличаться. */}
+    <fieldset className="planning-wide planning-weeks">
+      <legend>Учебные недели цикла</legend>
+      {[1, 2, 3, 4].map((week) => <label key={week}><input type="checkbox" checked={rule.weeks.includes(week)}
+        onChange={(event) => edit('weeks', event.target.checked ? [...rule.weeks, week].sort() : rule.weeks.filter((item) => item !== week))} />
+        {week}-я</label>)}
+      <span className="planning-hint">{rule.weeks.length === 4 ? 'каждую неделю' : rule.weeks.length ? `только в ${rule.weeks.join(', ')}-ю неделю цикла` : 'отметьте хотя бы одну'}</span>
+    </fieldset>
     <label>Начало первой пары<input type="datetime-local" min={term.startsOn + 'T00:00'} max={term.endsOn + 'T23:59'}
       value={rule.startsAt} onChange={(event) => edit('startsAt', event.target.value)} required /></label>
     <label>Повторять по дату<input type="date" min={rule.startsAt.slice(0, 10) || term.startsOn} max={term.endsOn}
@@ -94,6 +91,7 @@ function Preview({ report, filter, onFilter, onSave, busy }) {
     </header>
     <ul className="excel-summary">{Object.entries(report.summary).map(([key, value]) => <li className={`excel-${key}`} data-empty={value === 0 || undefined} key={key}>{labels[key]} <strong>{value}</strong></li>)}</ul>
     {blocked && <p className="studio-error">Исправьте пересечения или время. Добавление заблокировано.</p>}
+    {report.holidaysUnavailable && <p className="planning-hint">Сервис праздников сейчас недоступен: государственные праздники не учтены, проверьте даты вручную.</p>}
     {!!report.entries.length && <PreviewCalendar entries={report.entries} selected={day}
       onSelect={(value) => { setDay(value); onFilter('all'); }} />}
     {day && <button type="button" className="studio-outline" onClick={() => setDay(null)}>Показать даты всех дней</button>}

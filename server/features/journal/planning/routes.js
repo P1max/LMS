@@ -7,7 +7,7 @@ const { createMeetings } = require('../meetingStore');
 const { notifyNewMeetings } = require('../../notifications/store');
 const { calendarDate } = require('./calendar');
 const { readTerm, compile } = require('./series');
-const { publicHolidays } = require('./holidays');
+const { holidaysBetween } = require('./holidays');
 
 const router = express.Router();
 router.use(isAdmin);
@@ -69,40 +69,12 @@ router.put('/terms/:termId/exceptions/:day', async (req, res) => {
   res.json({ data: null });
 });
 
-async function termHolidays(term, country) {
-  const firstYear = Number(term.startsOn.slice(0, 4));
-  const lastYear = Number(term.endsOn.slice(0, 4));
-  const years = lastYear > firstYear ? [firstYear, lastYear] : [firstYear];
-  const holidays = (await Promise.all(years.map((year) => publicHolidays(year, country)))).flat();
-  return holidays.filter(({ date }) => date >= term.startsOn && date <= term.endsOn);
-}
-
+// Праздники семестра только для просмотра: в расписании они учитываются автоматически.
 router.get('/terms/:termId/holidays', async (req, res) => {
   const { termId } = req.params;
-  const country = typeof req.query.country === 'string' ? req.query.country.toUpperCase() : 'BY';
   if (!validId(termId)) fail(400, 'Выберите семестр');
   const term = await readTerm(termId);
-  const [holidays, existing] = await Promise.all([
-    termHolidays(term, country),
-    rows('SELECT day FROM "TermExceptions" WHERE "termId" = :termId', { termId }),
-  ]);
-  const added = new Set(existing.map(({ day }) => day));
-  res.json({ data: { country, holidays: holidays.map((holiday) => ({ ...holiday, added: added.has(holiday.date) })) } });
-});
-
-router.post('/terms/:termId/holidays', async (req, res) => {
-  const { termId } = req.params;
-  const { days } = req.body ?? {};
-  const country = typeof req.body?.country === 'string' ? req.body.country.toUpperCase() : 'BY';
-  if (!validId(termId) || !Array.isArray(days) || !days.length || days.length > 40) fail(400, 'Выберите праздники для добавления');
-  const term = await readTerm(termId);
-  const holidays = new Map((await termHolidays(term, country)).map(({ date, name }) => [date, name]));
-  if (days.some((day) => !holidays.has(day))) fail(400, 'Выбранная дата не найдена среди праздников семестра');
-  await asAdmin(req.user, (transaction) => rows(`INSERT INTO "TermExceptions" ("termId", day, reason)
-    SELECT :termId, day, reason FROM jsonb_to_recordset(CAST(:items AS jsonb)) item(day date, reason text)
-    ON CONFLICT ("termId", day) DO NOTHING`,
-  { termId, items: JSON.stringify(days.map((day) => ({ day, reason: holidays.get(day) }))) }, transaction));
-  res.status(201).json({ data: { added: days.length } });
+  res.json({ data: await holidaysBetween(term.startsOn, term.endsOn) });
 });
 
 router.delete('/terms/:termId/exceptions/:day', async (req, res) => {

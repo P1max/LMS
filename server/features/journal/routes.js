@@ -11,7 +11,8 @@ const { queueRescheduleMail } = require('../notifications/scheduleMail');
 const { studentSchedulePredicate, dashboardForStudent, calendarForStudent } = require('./studentSchedule');
 const { scheduleCalendar } = require('./calendar');
 const { scheduleZone, parseScheduleInstant } = require('./scheduleTime');
-const { calendarDate } = require('./planning/calendar');
+const { calendarDate, cycleWeek } = require('./planning/calendar');
+const { holidaysBetween } = require('./planning/holidays');
 
 const router = express.Router();
 const attendanceValues = ['present', 'absent', 'late', 'excused'];
@@ -65,8 +66,16 @@ router.get('/schedule/week', async (req, res) => {
         OR (:role = 'student' AND ${studentSchedulePredicate('visible')}))
     ORDER BY visible."startsAt", visible.id
   `, { from: week.toISO(), to: next.toISO(), userId, role, groupId, subgroup });
+  const sunday = next.minus({ days: 1 }).toISODate();
+  const [[term], { holidays }] = await Promise.all([
+    rows(`SELECT name, "startsOn" FROM "AcademicTerms" WHERE "startsOn" <= :sunday AND "endsOn" >= :monday
+      ORDER BY "startsOn" DESC LIMIT 1`, { monday: week.toISODate(), sunday }),
+    holidaysBetween(week.toISODate(), sunday),
+  ]);
+  const studyWeek = term ? cycleWeek(week, calendarDate(term.startsOn)) : null;
   res.set('Cache-Control', 'private, no-store').json({ data: {
     week: week.toISODate(), today: DateTime.now().setZone(scheduleZone).toISODate(), zone: scheduleZone, meetings,
+    holidays, studyWeek, termName: term?.name ?? null,
   } });
 });
 

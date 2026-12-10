@@ -36,6 +36,7 @@ export default function Timetable({ account }) {
 
   const week = data?.week;
   const zone = data?.zone;
+  const holidays = new Map((data?.holidays || []).map(({ date, name }) => [date, name]));
   const days = useMemo(() => week ? Array.from({ length: 7 }, (_, index) => addDays(week, index)) : [], [week]);
   const meetings = data?.meetings ?? noMeetings;
   const matching = useMemo(() => meetings.filter((meeting) =>
@@ -134,6 +135,7 @@ export default function Timetable({ account }) {
         <h1>{dayView ? 'Расписание на день' : 'Расписание на неделю'}</h1>
         {week && <p className="week-period">{dayView
           ? longDate.format(dateFromDay(selectedDay)) : longDate.formatRange(dateFromDay(firstDay), dateFromDay(lastDay))}</p>}
+        {data?.studyWeek && <p className="week-study"><strong>{data.studyWeek}-я учебная неделя</strong> из 4 · {data.termName}</p>}
       </div>
       <div className="week-hero-actions">
         {week && <span className="week-zone">{data.zone}</span>}
@@ -177,6 +179,7 @@ export default function Timetable({ account }) {
           <span data-audience="all">Общие пары</span><span data-audience="1">Подгруппа 1</span><span data-audience="2">Подгруппа 2</span>
         </div>}
       </div>
+      {dayView && holidays.has(selectedDay) && <p className="week-holiday-banner">Праздник: {holidays.get(selectedDay)}</p>}
       {dayView ? <DaySchedule cards={dayCards} account={account} filtered={activeFilters}
         onSelect={(meeting) => setSelection({ meeting })} /> : <div className="week-scroll" role="region" aria-label="Недельная сетка расписания" tabIndex={0}>
         <div className={`week-grid${dragging ? ' week-dragging' : ''}`}
@@ -186,9 +189,10 @@ export default function Timetable({ account }) {
           }}>
           <div className="week-grid-corner">Время</div>
           {columns.map(({ day }, index) => <div key={day}
-            className={`week-day-heading${day === data.today ? ' week-current' : ''}`} data-weekend={index >= 5 || undefined}
+            className={`week-day-heading${day === data.today ? ' week-current' : ''}`} data-weekend={index >= 5 || holidays.has(day) || undefined}
             aria-current={day === data.today ? 'date' : undefined}>
             <span>{dayName.format(dateFromDay(day))}</span><time dateTime={day}>{shortDate.format(dateFromDay(day))}</time>
+            {holidays.has(day) && <small className="week-holiday" title={holidays.get(day)}>{holidays.get(day)}</small>}
           </div>)}
           <div className="week-axis" aria-hidden="true" style={{ height }}>
             {Array.from({ length: lastHour - firstHour }, (_, index) =>
@@ -198,7 +202,7 @@ export default function Timetable({ account }) {
             data-weekend={index >= 5 || undefined}
             aria-label={longDate.format(dateFromDay(day))} style={{ height, '--week-hour': `${60 * pixelsPerMinute}px` }}
             onDragOver={(event) => dragOver(event, day)} onDrop={(event) => drop(event, day)}>
-            {!lessons.length && <p className="week-free">{activeFilters ? 'Нет совпадений' : 'Нет пар'}</p>}
+            {!lessons.length && <p className="week-free">{holidays.has(day) ? 'Праздник' : activeFilters ? 'Нет совпадений' : 'Нет пар'}</p>}
             {lessons.map(({ meeting, from, visualEnd, lane, continuation }) => {
               const time = campusInputDate(meeting.startsAt, data.zone).slice(11);
               const movable = admin && !meeting.cancelledAt && !continuation;
