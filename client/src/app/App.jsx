@@ -24,6 +24,8 @@ import Requests from '../features/requests/Requests.jsx';
 import Messages from '../features/messages/Messages.jsx';
 import MessagesLink from '../features/messages/MessagesLink.jsx';
 import ThemeToggle from '../shared/ThemeToggle.jsx';
+import Grades from '../features/grades/Grades.jsx';
+import Gradebook from '../features/grades/Gradebook.jsx';
 import '../styles/app.css';
 
 function readAccount() {
@@ -177,16 +179,18 @@ export default function App() {
           <nav aria-label="Главное меню">
             {account?.role === 'student' && <NavLink to="/student">Мой кабинет</NavLink>}
             {account && <NavLink to="/schedule/week">Неделя</NavLink>}
-            <NavLink end to="/catalog">Каталог</NavLink>
-            {account?.role === 'student' && <NotificationsLink />}
-            {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
+            {account?.role === 'student' && <NavLink to="/grades">Успеваемость</NavLink>}
             {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
+            {canEditMaterials && <NavLink to="/gradebook">Ведомость</NavLink>}
             {canEditMaterials && <NavLink to="/requests">Заявки</NavLink>}
+            {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
             {account?.role === 'admin' && <NavLink to="/academic">Группы</NavLink>}
             {account?.role === 'admin' && <NavLink to="/facilities">Аудитории</NavLink>}
+            {account?.role === 'admin' && <NavLink to="/manage">Курсы</NavLink>}
+            {account?.role === 'student' && <NotificationsLink />}
             {account && <MessagesLink accountId={account.id} />}
             <NavLink to="/discussions">Обсуждения</NavLink>
-            {account?.role === 'admin' && <NavLink to="/manage">Курсы</NavLink>}
+            <NavLink end to="/catalog">Каталог</NavLink>
           </nav>
           <div className="studio-account"><ThemeToggle />{account ? (
             <><Link to="/profile" className="account-profile-link" aria-label="Мой профиль"><Avatar name={account.displayName || account.email} src={avatar} />
@@ -196,7 +200,7 @@ export default function App() {
         <div id="studio-content" tabIndex={-1}>
           <CourseFavoritesProvider accountId={accountId}>
           <Routes>
-            <Route path="/" element={account?.role === 'student' ? <Navigate to="/student" replace /> : <Navigate to="/catalog" replace />} />
+            <Route path="/" element={profileLoading ? loadingView : <Navigate to={account?.role === 'student' ? '/student' : account ? '/schedule/week' : '/catalog'} replace />} />
             <Route path="/catalog" element={<Catalog account={account} />} />
             <Route path="/student" element={profileLoading ? loadingView : !account
               ? <Navigate to="/login" state={{ next: '/student' }} replace />
@@ -215,6 +219,8 @@ export default function App() {
               : <Navigate to="/login" state={{ next: location.pathname + location.search }} replace />} />
             <Route path="/notifications" element={profileLoading ? loadingView : account?.role === 'student'
               ? <Notifications key={account.id} /> : <Navigate to="/" replace />} />
+            <Route path="/grades" element={profileLoading ? loadingView : account?.role === 'student' ? <Grades key={account.id} account={account} /> : <Navigate to="/" replace />} />
+            <Route path="/gradebook" element={profileLoading ? loadingView : canEditMaterials ? <Gradebook key={account.id} account={account} /> : <Navigate to="/" replace />} />
             <Route path="/journal" element={profileLoading ? loadingView : canOpenJournal ? <Journal account={account} /> : <Navigate to="/" replace />} />
             <Route path="/journal/:meetingId" element={profileLoading ? loadingView : canOpenJournal ? <MeetingJournal account={account} /> : <Navigate to="/" replace />} />
             <Route path="/discussions" element={account ? <Discussions account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />

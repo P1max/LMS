@@ -801,3 +801,58 @@ button.planning-calendar-day[aria-pressed="true"] { outline: 2px solid var(--act
 .studio .theme-toggle { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid color-mix(in srgb, var(--c-on-nav) 30%, transparent); border-radius: var(--radius-pill); background: transparent; color: var(--c-on-nav); }
 .studio .theme-toggle:hover { background: color-mix(in srgb, var(--c-on-nav) 14%, transparent); }
 .person-stat-accent span { color: var(--c-on-accent); opacity: .8; }
+
+/* Успеваемость студента */
+.grades-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); }
+.grades-course { display: grid; align-content: start; gap: .8rem; padding: 1rem 1.1rem; background: var(--c-surface); border: 1px solid var(--line); border-radius: var(--radius-md); min-width: 0; }
+.grades-course header { display: grid; gap: .7rem; }
+.grades-course h2 { margin: 0; font-size: 1.15rem; }
+.grades-course header p { margin: .15rem 0 0; color: var(--c-muted); font-size: .9rem; }
+.grades-figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 0; }
+.grades-figures div { padding: .5rem .6rem; background: var(--c-surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.grades-figures dt { font-size: .78rem; color: var(--c-muted); }
+.grades-figures dd { margin: 0; font-size: 1.35rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.grades-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.studio .grades-chip { display: grid; justify-items: center; min-width: 3.1rem; padding: .3rem .45rem; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--c-surface-2); color: var(--c-text); text-decoration: none; }
+.grades-chip strong { font-size: 1.05rem; line-height: 1.2; }
+.grades-chip span { font-size: .72rem; color: var(--c-muted); }
+.studio .grades-chip:hover { border-color: var(--c-primary); }
+.grade-high { color: var(--c-primary); }
+.studio .grades-chip.grade-high { background: var(--c-primary-soft); border-color: color-mix(in srgb, var(--c-primary) 35%, transparent); }
+.grade-low, .grades-danger { color: var(--c-danger); }
+.studio .grades-chip.grade-low { background: var(--c-danger-soft); }
+.grades-absences { margin: 0; font-size: .9rem; color: var(--c-muted); }
+.grades-course footer { padding-top: .6rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--c-muted); }
+
+/* Ведомость преподавателя */
+.gradebook-controls { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .8rem 1.5rem; }
+.gradebook-controls label { display: grid; gap: .3rem; font-weight: 650; min-width: min(100%, 22rem); }
+.gradebook-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: 0; font-size: .85rem; color: var(--c-muted); }
+.gradebook-legend b { color: var(--c-text); }
+.gradebook-scroll { overflow: auto; max-height: 70vh; margin-top: var(--space-4); background: var(--c-surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.gradebook-table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; min-width: 100%; }
+.gradebook-table th, .gradebook-table td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0; text-align: center; white-space: nowrap; }
+.gradebook-table thead th { position: sticky; top: 0; z-index: 2; padding: .5rem .4rem; background: var(--c-surface-2); font-size: .8rem; font-weight: 650; }
+.gradebook-table thead small, .gradebook-name small { display: block; font-size: .7rem; font-weight: 500; color: var(--c-muted); }
+.gradebook-table .gradebook-name { position: sticky; left: 0; z-index: 1; min-width: 11rem; max-width: 15rem; padding: .45rem .7rem; text-align: left; background: var(--c-surface); white-space: normal; }
+.gradebook-table thead .gradebook-name { z-index: 3; background: var(--c-surface-2); }
+.gradebook-table .gradebook-total { padding: .45rem .6rem; font-weight: 750; background: var(--c-surface-2); }
+.studio .gradebook-cell { width: 100%; min-width: 2.6rem; height: 2.4rem; padding: 0 .3rem; border: 0; border-radius: 0; background: transparent; color: var(--c-text); font-weight: 700; }
+.studio .gradebook-cell.grade-high { color: var(--c-primary); }
+.studio .gradebook-cell.grades-danger, .studio .gradebook-cell.grade-low { color: var(--c-danger); }
+.studio .gradebook-cell:hover, .studio .gradebook-cell:focus-visible { background: var(--c-primary-soft); }
+.gradebook-off { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--c-soft) 6px 8px); }
+.gradebook-dialog { width: min(26rem, calc(100vw - 2rem)); padding: 1.2rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--c-surface); color: var(--c-text); box-shadow: var(--shadow-lg); }
+.gradebook-dialog::backdrop { background: color-mix(in srgb, var(--c-nav) 55%, transparent); }
+.gradebook-dialog h2 { margin: 0; font-size: 1.2rem; }
+.gradebook-dialog > form > p { margin: .2rem 0 1rem; color: var(--c-muted); }
+.gradebook-dialog fieldset { display: grid; gap: .35rem; margin: 0 0 1rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.gradebook-dialog fieldset label { display: flex; gap: .55rem; align-items: center; justify-content: flex-start; text-align: left; font-weight: 500; }
+.gradebook-dialog fieldset input { flex: none; width: 1rem; height: 1rem; margin: 0; }
+.gradebook-dialog form > label { display: grid; gap: .3rem; margin-bottom: 1rem; font-weight: 650; }
+.journal-past { margin-top: var(--space-4); }
+.journal-past > summary { cursor: pointer; padding: .6rem 0; font-weight: 700; color: var(--c-primary); }
+/* Чекбоксы и радиокнопки не растягиваются вместе с полями ввода */
+.studio input[type="checkbox"], .studio input[type="radio"] { width: 1rem; height: 1rem; margin: 0; flex: none; accent-color: var(--c-primary); }
+.studio label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: .5rem; }
+@media (max-width: 600px) { .gradebook-table .gradebook-name { min-width: 8rem; } }

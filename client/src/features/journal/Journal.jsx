@@ -32,6 +32,15 @@ export default function Journal({ account }) {
   const visible = rows.filter((meeting) =>
     (filter === 'all' || String(meeting.groupId) === filter) &&
     (!query || [meeting.title, meeting.courseTitle, meeting.groupName, meeting.room].some((value) => value?.toLocaleLowerCase('ru').includes(query))));
+  // Сначала сегодняшние и будущие пары, прошедшие — свёрнуты и идут от последней.
+  const now = Date.now();
+  const ended = (meeting) => new Date(meeting.startsAt).getTime() + meeting.durationMinutes * 60000 < now;
+  const upcoming = visible.filter((meeting) => !ended(meeting));
+  const past = visible.filter(ended).reverse();
+  const actions = (meeting) => <div className="meeting-actions">
+    <Link className="studio-outline" to={`/journal/${meeting.id}`}>Открыть журнал</Link>
+    {admin && <button className="studio-outline" onClick={() => editMeeting(meeting)}>Редактировать</button>}
+  </div>;
   const filters = new Map(rows.map(({ groupId, groupName }) => [String(groupId), groupName || 'Без группы']));
   const error = groups.error || courses.error || facilities.error || meetings.error;
   const editorReady = Boolean(admin && groups.data && courses.data && facilities.data);
@@ -68,10 +77,12 @@ export default function Journal({ account }) {
         </select></label>}
       </div>
       {meetings.data && !visible.length && <p>{query ? 'Занятия по этому запросу не найдены.' : 'В этой группе пока нет занятий.'}</p>}
-      {!!visible.length && <MeetingList meetings={visible} renderDetails={(meeting) => <div className="meeting-actions">
-        <Link className="studio-outline" to={`/journal/${meeting.id}`}>Открыть журнал</Link>
-        {admin && <button className="studio-outline" onClick={() => editMeeting(meeting)}>Редактировать</button>}
-      </div>} />}
+      {!!upcoming.length && <MeetingList meetings={upcoming} renderDetails={actions} />}
+      {meetings.data && !upcoming.length && !!past.length && <p>Предстоящих занятий нет.</p>}
+      {!!past.length && <details className="journal-past" open={!upcoming.length || !!query}>
+        <summary>Прошедшие занятия ({past.length}), сначала последние</summary>
+        <MeetingList meetings={past} renderDetails={actions} />
+      </details>}
     </section>
     {editorReady && <MeetingEditor key={editing?.id || `new:${params}`} prefill={prefill} editing={editing} onEdit={setEditing}
       groups={groups.data} meetings={rows} courses={courses.data} facilities={facilities.data} accountId={account.id} onSaved={() => setRevision((current) => current + 1)} />}

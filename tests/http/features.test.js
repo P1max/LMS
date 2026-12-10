@@ -102,3 +102,21 @@ describe('доступ к аудиториям и страницам людей'
     await request(app).get('/people/abc').auth('t', { type: 'bearer' }).expect(400, { error: 'Некорректный номер пользователя' });
   });
 });
+
+describe('ведомость группы по предмету', () => {
+  test('студенту и старосте ведомость недоступна', async () => {
+    as('student');
+    await request(app).get('/journal/gradebook').auth('t', { type: 'bearer' })
+      .expect(403, { error: 'Ведомость доступна преподавателю и администратору' });
+  });
+
+  test('без входа ведомость не открывается', async () => {
+    await request(app).get('/journal/gradebook').expect(401);
+  });
+
+  test('некорректные группа и курс отклоняются до обращения к базе', async () => {
+    as('teacher');
+    await request(app).get('/journal/gradebook?groupId=abc&courseId=1').auth('t', { type: 'bearer' })
+      .expect(400, { error: 'Выберите группу и курс' });
+  });
+});

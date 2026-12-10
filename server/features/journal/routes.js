@@ -36,6 +36,7 @@ router.use('/excel', require('./excel/routes'));
 router.use('/audit', require('./audit'));
 router.use('/planning', require('./planning/routes'));
 router.use('/requests', require('./requests'));
+router.use('/gradebook', require('./gradebook'));
 
 router.get('/schedule', async (req, res) => {
   const schedule = await rows(`

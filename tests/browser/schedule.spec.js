@@ -293,7 +293,9 @@ test('дневное расписание ведёт в журнал, а лич�
     await expect(mark(teacherPage).getByRole('status')).toHaveText('Отметка сохранена');
 
     await studentPage.goto('/student');
-    await studentPage.getByRole('link', { name: 'Все оценки' }).click();
+    await studentPage.getByRole('link', { name: 'Успеваемость' }).last().click();
+    await expect(studentPage.getByRole('article', { name: 'Алгоритмы' })).toContainText('9');
+    await studentPage.goto('/schedule?marks=grades');
     await expect(studentPage.getByLabel('Отметки')).toHaveValue('grades');
     const marks = studentPage.locator('.meeting-list li');
     await expect(marks).toHaveCount(1);
