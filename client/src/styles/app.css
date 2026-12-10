@@ -856,3 +856,10 @@ button.planning-calendar-day[aria-pressed="true"] { outline: 2px solid var(--act
 .studio input[type="checkbox"], .studio input[type="radio"] { width: 1rem; height: 1rem; margin: 0; flex: none; accent-color: var(--c-primary); }
 .studio label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: .5rem; }
 @media (max-width: 600px) { .gradebook-table .gradebook-name { min-width: 8rem; } }
+.week-study { margin: .5rem 0 0; color: var(--c-on-nav); font-size: .95rem; }
+.week-study strong { padding: .1rem .5rem; border-radius: var(--radius-pill); background: var(--c-accent); color: var(--c-on-accent); }
+.week-holiday { display: block; margin-top: .15rem; font-size: .7rem; font-weight: 650; color: var(--c-danger); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.week-holiday-banner { margin: var(--space-3) 0; padding: .6rem .9rem; border-radius: var(--radius-sm); background: var(--c-danger-soft); color: var(--c-danger); font-weight: 650; }
+.planning-weeks { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.planning-weeks legend { font-weight: 650; padding: 0 .3rem; }
+.planning-weeks label { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; }

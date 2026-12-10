@@ -35,4 +35,18 @@ async function publicHolidays(year, country) {
   return holidays;
 }
 
-module.exports = { publicHolidays, clearHolidayCache: () => cache.clear() };
+// Праздники за период для расписания: учитываются автоматически, без действий администратора.
+// Если сервис недоступен, расписание всё равно работает — возвращаем пустой список и признак unavailable.
+async function holidaysBetween(from, to, country = process.env.LMS_HOLIDAY_COUNTRY || 'BY') {
+  const years = [];
+  for (let year = Number(from.slice(0, 4)); year <= Number(to.slice(0, 4)); year++) years.push(year);
+  try {
+    const all = (await Promise.all(years.map((year) => publicHolidays(year, country)))).flat();
+    return { holidays: all.filter(({ date }) => date >= from && date <= to), unavailable: false };
+  } catch (error) {
+    console.warn('Праздники недоступны:', error.message);
+    return { holidays: [], unavailable: true };
+  }
+}
+
+module.exports = { publicHolidays, holidaysBetween, clearHolidayCache: () => cache.clear() };

@@ -6,6 +6,7 @@ const { meetingFields, storedOverlaps, resourceLabels } = require('../meetingSto
 const { assignments, matchKey, sheetConflict } = require('../excel/plan');
 const { scheduleZone } = require('../scheduleTime');
 const { expandRule } = require('./calendar');
+const { holidaysBetween } = require('./holidays');
 
 async function readTerm(termId, transaction) {
   const [term] = await rows('SELECT * FROM "AcademicTerms" WHERE id = :termId', { termId }, transaction);
@@ -21,7 +22,10 @@ async function compile(body, userId, transaction) {
   }
   const term = await readTerm(termId, transaction);
   const holidayRows = await rows('SELECT day, reason FROM "TermExceptions" WHERE "termId" = :termId', { termId }, transaction);
-  const holidays = new Map(holidayRows.map(({ day, reason }) => [day, reason]));
+  const official = await holidaysBetween(term.startsOn, term.endsOn);
+  // Государственные праздники пропускаются сами; ручные нерабочие дни семестра имеют приоритет.
+  const holidays = new Map([...official.holidays.map(({ date, name }) => [date, `Праздник: ${name}`]),
+    ...holidayRows.map(({ day, reason }) => [day, reason])]);
   const targets = (await assignments(transaction)).filter((item) => item.groupId === Number(groupId));
   const catalog = await roomCatalog(transaction);
   const meetings = [];
@@ -97,7 +101,7 @@ async function compile(body, userId, transaction) {
   const ready = planned.filter(({ number }) => report.get(number).status === 'ready');
   const preview = createHmac('sha256', process.env.JWT_SECRET)
     .update(JSON.stringify(['schedule-series', userId, name, term, rules, entries, ready])).digest('hex');
-  return { termId: Number(termId), groupId: Number(groupId), name, rules, entries, summary, preview, ready };
+  return { termId: Number(termId), groupId: Number(groupId), name, rules, entries, summary, preview, ready, holidaysUnavailable: official.unavailable };
 }
 
 module.exports = { readTerm, compile };

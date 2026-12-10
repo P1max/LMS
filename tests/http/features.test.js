@@ -57,28 +57,28 @@ describe('сторонний API праздников (Nager.Date)', () => {
   });
 });
 
-describe('заявки преподавателей на пары', () => {
-  test('студенту список заявок недоступен', async () => {
+describe('бронирование аудиторий преподавателями', () => {
+  test('студенту бронирование недоступно', async () => {
     as('student');
     await request(app).get('/journal/requests').auth('t', { type: 'bearer' }).expect(403);
   });
 
-  test('заявка без группы и курса отклоняется до обращения к базе', async () => {
+  test('бронь без группы и курса отклоняется до обращения к базе', async () => {
     as('teacher');
     await request(app).post('/journal/requests').auth('t', { type: 'bearer' })
       .send({ title: 'Консультация' }).expect(400, { error: 'Выберите группу и курс' });
   });
 
-  test('заявка в прошлом отклоняется', async () => {
+  test('бронь в прошлом отклоняется', async () => {
     as('teacher');
     await request(app).post('/journal/requests').auth('t', { type: 'bearer' }).send({
       groupId: 1, courseId: 1, roomId: 1, title: 'Консультация', startsAt: '2020-02-03T09:00', durationMinutes: 90,
     }).expect(400, { error: 'Выберите время в будущем' });
   });
 
-  test('отказ без причины не принимается', async () => {
-    as('admin');
-    await request(app).post('/journal/requests/3/reject').auth('t', { type: 'bearer' }).send({ note: ' ' }).expect(400);
+  test('бронь отменяется только по корректному номеру', async () => {
+    as('teacher');
+    await request(app).delete('/journal/requests/abc').auth('t', { type: 'bearer' }).expect(400, { error: 'Некорректный номер брони' });
   });
 });
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import PageBanner from '../../shared/PageBanner.jsx';
 import { Link } from 'react-router-dom';
-import { getApiError, getData, saveData } from '../../shared/api.js';
+import { getApiError, saveData } from '../../shared/api.js';
 import { useResource } from '../../shared/useResource.js';
 import SeriesBuilder from './SeriesBuilder.jsx';
 
@@ -22,47 +22,18 @@ function TermForm({ term, save, busy }) {
   </form>;
 }
 
-function HolidayImport({ term, onChange }) {
-  const [state, setState] = useState(null);
-  const [picked, setPicked] = useState(new Set());
-  const [busy, setBusy] = useState(false);
-  async function load() {
-    setBusy(true);
-    try {
-      const data = await getData(`${path}/terms/${term.id}/holidays?country=BY`);
-      setPicked(new Set(data.holidays.filter(({ added }) => !added).map(({ date }) => date)));
-      setState({ data });
-    } catch (error) { setState({ error: getApiError(error) }); }
-    finally { setBusy(false); }
-  }
-  async function save() {
-    setBusy(true);
-    try {
-      const result = await saveData(`${path}/terms/${term.id}/holidays`, { country: 'BY', days: [...picked] });
-      setState({ message: `Добавлено праздников: ${result.added}` });
-      onChange();
-    } catch (error) { setState((current) => ({ ...current, error: getApiError(error) })); }
-    finally { setBusy(false); }
-  }
-  const holidays = state?.data?.holidays;
+// Праздники приходят из открытого API и учитываются в расписании сами; здесь — только список для сведения.
+function TermHolidays({ term }) {
+  const { data, error } = useResource(`${path}/terms/${term.id}/holidays`, 0, term.id);
   return <div className="holiday-import">
-    <button type="button" className="studio-outline" disabled={busy} onClick={load}>Загрузить праздники Беларуси</button>
-    <p className="planning-hint">Даты приходят из открытого API <a href="https://date.nager.at" target="_blank" rel="noreferrer">Nager.Date</a>.</p>
-    {busy && <p role="status">Запрашиваем внешний сервис…</p>}
-    {state?.error && <p role="alert" className="studio-error">{state.error}</p>}
-    {state?.message && <p role="status">{state.message}</p>}
-    {holidays && !holidays.length && <p>В датах семестра государственных праздников нет.</p>}
-    {!!holidays?.length && <>
-      <ul className="holiday-list">{holidays.map(({ date, name, added }) => <li key={date}><label>
-        <input type="checkbox" disabled={added || busy} checked={added || picked.has(date)} onChange={(event) => setPicked((current) => {
-          const next = new Set(current);
-          if (event.target.checked) next.add(date); else next.delete(date);
-          return next;
-        })} />
-        <span><strong>{dateText(date)}</strong> {name}{added && ' · уже добавлен'}</span>
-      </label></li>)}</ul>
-      <button type="button" className="studio-primary" disabled={busy || !picked.size} onClick={save}>Добавить выбранные ({picked.size})</button>
-    </>}
+    <h4>Государственные праздники</h4>
+    <p className="planning-hint">Учитываются автоматически: в эти дни повторяющиеся пары не ставятся, в сетке недели день помечен.
+      Источник — открытый API <a href="https://date.nager.at" target="_blank" rel="noreferrer">Nager.Date</a>.</p>
+    {error && <p role="alert" className="studio-error">{error}</p>}
+    {data?.unavailable && <p className="studio-error">Сервис праздников сейчас недоступен.</p>}
+    {data && !data.unavailable && !data.holidays.length && <p>В датах семестра государственных праздников нет.</p>}
+    {!!data?.holidays.length && <ul className="holiday-list">{data.holidays.map(({ date, name }) =>
+      <li key={date}><strong>{dateText(date)}</strong> {name}</li>)}</ul>}
   </div>;
 }
 
@@ -81,7 +52,7 @@ function CalendarExceptions({ term, entries, onChange }) {
   return <section id="term-exceptions" className="planning-surface planning-exceptions">
     <h2>Исключения календаря</h2>
     <p className="planning-hint">В эти дни повторяющиеся пары не ставятся. Сохранённые занятия можно отменить в журнале.</p>
-    <HolidayImport term={term} onChange={onChange} />
+    <TermHolidays term={term} />
     <form className="planning-form" onSubmit={async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -89,7 +60,7 @@ function CalendarExceptions({ term, entries, onChange }) {
       if (await update(day, { reason }, 'put', 'Пропуск добавлен')) form.reset();
     }}>
       <label>Дата пропуска<input name="day" type="date" min={term.startsOn} max={term.endsOn} required /></label>
-      <label>Причина пропуска<input name="reason" maxLength={120} placeholder="Например, праздник" required /></label>
+      <label>Причина пропуска<input name="reason" maxLength={120} placeholder="Например, день здоровья" required /></label>
       <button className="studio-outline" disabled={busy}>Добавить пропуск</button>
     </form>
     {result?.error && <p role="alert" className="studio-error">{result.error}</p>}

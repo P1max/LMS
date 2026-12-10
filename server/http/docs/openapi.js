@@ -98,18 +98,14 @@ module.exports = {
       }, ['attendance'])), codes: [200, 400, 401, 403, 404, 409] }),
     },
     '/journal/requests': {
-      get: operation(journal, 'Заявки на пары: свои для преподавателя, все для администратора', { secure: true, codes: [200, 401, 403] }),
-      post: operation(journal, 'Отправить заявку на пару', { secure: true, body: json(object({
+      get: operation(journal, 'Брони аудиторий: свои для преподавателя, все для администратора', { secure: true, codes: [200, 401, 403] }),
+      post: operation(journal, 'Забронировать свободную аудиторию: пара сразу появляется в расписании (кто первый, того и время)', { secure: true, body: json(object({
         groupId: integer, courseId: integer, title: string, startsAt: { ...string, example: '2027-02-15T09:00' },
         durationMinutes: { ...integer, minimum: 5, maximum: 480 }, roomId: integer, comment: { ...string, maxLength: 300 },
       }, ['groupId', 'courseId', 'title', 'startsAt', 'durationMinutes', 'roomId'])), codes: [201, 400, 401, 403, 409] }),
     },
-    '/journal/requests/{requestId}/approve': { parameters: [pathId('requestId')],
-      post: operation(journal, 'Одобрить заявку и создать пару', { secure: true, codes: [200, 403, 404, 409] }) },
-    '/journal/requests/{requestId}/reject': { parameters: [pathId('requestId')],
-      post: operation(journal, 'Отклонить заявку с причиной', { secure: true, body: json(object({ note: string })), codes: [200, 400, 403, 404, 409] }) },
     '/journal/requests/{requestId}': { parameters: [pathId('requestId')],
-      delete: operation(journal, 'Отозвать свою заявку', { secure: true, codes: [204, 403, 404, 409] }) },
+      delete: operation(journal, 'Отменить свою бронь (администратор — любую); студенты получают уведомление', { secure: true, codes: [204, 403, 404, 409] }) },
     '/journal/planning/terms/{termId}/holidays': {
       parameters: [pathId('termId')],
       get: operation(journal, 'Праздники семестра из внешнего API Nager.Date', { secure: true, parameters: [
