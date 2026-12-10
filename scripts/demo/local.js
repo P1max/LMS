@@ -26,9 +26,11 @@ async function compose(directory, ...args) {
   const project = path.basename(directory);
   const envFile = path.join(directory, envName);
   const config = parseEnv(await readFile(envFile, 'utf8'));
+  const files = ['--file', 'docker-compose.yml'];
+  if (config.HOSTED_DATABASE_URL) files.push('--file', 'docker-compose.hosted.yml');
   return new Promise((resolve, reject) => {
     const docker = spawn('docker', [
-      'compose', '--project-name', project, '--env-file', envFile, '--file', 'docker-compose.yml', ...args,
+      'compose', '--project-name', project, '--env-file', envFile, ...files, ...args,
     ], { cwd: root, env: { ...process.env, ...config }, stdio: 'inherit' });
     docker.once('error', reject);
     docker.once('close', (code) => {
@@ -55,6 +57,8 @@ async function startDemo(action) {
     else console.log('Локальный стенд ещё не создан.');
     return;
   }
+
+  if (action === 'hosted') return seedHosted();
 
   if (current && action === 'start' && await readOptional(path.join(current, accessName))) {
     await compose(current, 'up', '--build', '--wait', '--wait-timeout', '120');
@@ -105,9 +109,44 @@ async function startDemo(action) {
   showDemo(directory);
 }
 
+// Однократно наполняет пустые облачные базы тем же демо, что и локальный стенд.
+async function seedHosted() {
+  const { HOSTED_DATABASE_URL, HOSTED_MONGO_URI, HOSTED_ADMIN_PASSWORD } = process.env;
+  if (!HOSTED_DATABASE_URL || !HOSTED_MONGO_URI || !HOSTED_ADMIN_PASSWORD) {
+    throw new Error('Задайте HOSTED_DATABASE_URL, HOSTED_MONGO_URI и HOSTED_ADMIN_PASSWORD');
+  }
+  if (await readOptional(pointer)) {
+    const current = path.join(state, (await readOptional(pointer)).trim());
+    await compose(current, 'stop');
+  }
+  const directory = path.join(state, `lms-coursework-hosted-${randomBytes(6).toString('hex')}`);
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const config = {
+    FRONTEND_PORT: '8090', BACKEND_PORT: '5090', MAILPIT_PORT: '8035',
+    POSTGRES_PASSWORD: randomBytes(24).toString('hex'), JWT_SECRET: randomBytes(32).toString('hex'),
+    LMS_ADMIN_EMAIL: 'admin@semester.test', LMS_ADMIN_PASSWORD: HOSTED_ADMIN_PASSWORD,
+    LMS_SCHEDULE_TIMEZONE: 'Europe/Minsk', REGISTRATION_DOMAINS: 'semester.test',
+    HOSTED_DATABASE_URL, HOSTED_MONGO_URI,
+  };
+  const env = Object.entries(config).map(([key, value]) => `${key}=${value}`).join('\n');
+  await writeFile(path.join(directory, envName), env + '\n', { mode: 0o600 });
+  try {
+    await compose(directory, 'up', '--build', '--wait', '--wait-timeout', '180', 'backend', 'frontend', 'mailpit');
+    const details = await seedDemo({
+      directory, origin, mailbox, zone: config.LMS_SCHEDULE_TIMEZONE,
+      adminLogin: { email: config.LMS_ADMIN_EMAIL, password: HOSTED_ADMIN_PASSWORD },
+      backend: (...args) => compose(directory, 'exec', '-T', 'backend', 'node', 'scripts/demo/people.js', args[0], JSON.stringify(args[1])),
+    });
+    await writeFile(path.join(directory, accessName), details, { mode: 0o600 });
+    console.log(`Облачные базы наполнены. Учётные записи: ${path.join(directory, accessName)}`);
+  } finally {
+    await compose(directory, 'down', '--volumes');
+  }
+}
+
 const action = process.argv[2] ?? 'start';
-if (!['start', 'fresh', 'stop'].includes(action) || process.argv.length > 3) {
-  console.error('Использование: npm run demo [-- fresh | -- stop]');
+if (!['start', 'fresh', 'stop', 'hosted'].includes(action) || process.argv.length > 3) {
+  console.error('Использование: npm run demo [-- fresh | -- stop | -- hosted]');
   process.exitCode = 1;
 } else {
   startDemo(action).catch((error) => {

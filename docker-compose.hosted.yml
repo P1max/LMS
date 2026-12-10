@@ -1,0 +1,11 @@
+# Заливка демо-данных в облачные базы: локальный backend работает с удалёнными PostgreSQL и MongoDB,
+# письма с кодами ловит локальный Mailpit. Запуск: npm run demo -- hosted (см. scripts/demo/local.js).
+services:
+  backend:
+    environment:
+      DATABASE_URL: ${HOSTED_DATABASE_URL:?Укажите внешний адрес PostgreSQL}
+      DATABASE_SSL: "true"
+      MONGO_URI: ${HOSTED_MONGO_URI:?Укажите адрес MongoDB Atlas}
+    depends_on: !override
+      redis:
+        condition: service_healthy
