@@ -36,8 +36,12 @@ services:
       - key: MAIL_OPTIONAL
         value: "true"
       - key: SMTP_FROM
-        value: Семестр <noreply@semester.test>
-      - key: BREVO_API_KEY
+        sync: false
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
         sync: false
   - type: keyvalue
     name: semester-redis
