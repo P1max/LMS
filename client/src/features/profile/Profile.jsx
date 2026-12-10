@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import PageBanner from '../../components/PageBanner.jsx';
 import { getApiError, getAvatar, saveData, uploadAvatar } from '../../api.js';
 
@@ -61,7 +62,7 @@ export default function Profile({ account, avatar, onUpdate, onPasswordChanged }
   }
 
   return <main className="studio-container profile-page">
-    <PageBanner title="Мой профиль" />
+    <PageBanner title="Мой профиль"><Link to={`/people/${account.id}`}>Моя публичная страница</Link></PageBanner>
     <div className="profile-grid">
       <section className="profile-card profile-summary" aria-label="Учётная запись">
         <Avatar name={account.displayName || account.email} src={avatar} className="profile-avatar-large" />

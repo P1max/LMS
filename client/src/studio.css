@@ -702,3 +702,97 @@ button.planning-calendar-day[aria-pressed="true"] { outline: 2px solid var(--act
 .course-conflict fieldset { display: grid; gap: .5rem; min-width: 0; border: 1px solid var(--line); border-radius: .45rem; }
 .course-conflict label { display: block; }
 .course-conflict button { justify-self: start; }
+.record-form .record-email { display: block; font-weight: 400; font-size: .82rem; color: #466275; }
+
+/* Публичная страница человека */
+.person-main { display: grid; gap: 1.2rem; min-width: 0; }
+.person-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .7rem; margin-bottom: 1.1rem; }
+.person-stat { display: grid; gap: .15rem; padding: .85rem; border-radius: .55rem; background: #f1f5f2; border: 1px solid var(--line); }
+.person-stat strong { font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.person-stat span { font-size: .84rem; color: #466275; }
+.person-stat-accent { background: #e9f7c9; border-color: #c8e48a; }
+.person-stat-warn strong { color: #a11b34; }
+.person-list, .person-people { list-style: none; margin: 0; padding: 0; }
+.person-list li { display: flex; justify-content: space-between; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; padding: .65rem 0; border-top: 1px solid var(--line); }
+.person-list li p { margin: .1rem 0 0; font-size: .88rem; color: #466275; }
+.person-list li > span:last-child:not([class]) { color: #466275; }
+.person-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: .5rem; }
+.person-people li { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: .5rem; }
+.person-people a { display: inline-flex; align-items: center; gap: .5rem; font-weight: 650; text-decoration: none; }
+.person-people a[aria-current] { color: var(--ink); }
+.person-badge { padding: .05rem .4rem; border-radius: .3rem; background: #dbf897; color: #20302a; font-size: .78rem; font-weight: 700; }
+.person-muted { color: #466275; font-size: .8rem; }
+
+/* Заявки на пары */
+.requests-page .student-panel { margin: 1rem 0; }
+.request-form { margin: .8rem 0 0; border: 0; padding: 0; }
+.request-form .request-comment { grid-column: span 2; }
+@media (max-width: 700px) { .request-form .request-comment { grid-column: auto; } }
+.request-list { display: grid; gap: .7rem; }
+.studio .request-list li.request-card { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem; padding: 1rem; border: 1px solid var(--line); border-left: .3rem solid #99aec1; border-radius: .55rem; }
+.studio .request-list li.request-pending { border-left-color: #e0a526; background: #fffcf3; }
+.studio .request-list li.request-approved { border-left-color: #2f8a57; }
+.studio .request-list li.request-rejected { border-left-color: #a11b34; }
+.request-main { flex: 1 1 18rem; min-width: 0; }
+.request-main h3 { margin: .35rem 0 .2rem; font-size: 1.1rem; }
+.request-main p { font-size: .92rem; color: #466275; }
+.request-note { font-style: italic; }
+.request-status { display: inline-block; padding: .1rem .45rem; border-radius: .3rem; font-size: .78rem; font-weight: 750; background: #edf2f7; color: #466275; }
+.request-status-pending { background: #fdefc7; color: #6b4a00; }
+.request-status-approved { background: #e6f4eb; color: #155838; }
+.request-status-rejected { background: #fbe4e8; color: #a11b34; }
+.request-actions { display: flex; flex-wrap: wrap; align-items: start; gap: .5rem; }
+.request-reject { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.request-reject label { display: grid; gap: .2rem; font-size: .88rem; }
+.holiday-import { display: grid; gap: .45rem; justify-items: start; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.holiday-import .planning-hint { margin: 0; }
+.studio .holiday-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; width: 100%; }
+.studio .holiday-list li { display: block; padding: 0; border: 0; }
+.holiday-list label { display: flex; gap: .5rem; align-items: baseline; font-size: .9rem; cursor: pointer; }
+
+/* Личные сообщения */
+.messages-page { padding-top: 1.5rem; }
+.messages-shell { display: grid; grid-template-columns: minmax(15rem, 21rem) minmax(0, 1fr); height: min(78vh, 46rem); border: 1px solid var(--line); border-radius: .75rem; overflow: hidden; background: #fff; }
+.messages-contacts { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: #f8faf7; }
+.messages-contacts header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 1rem 1rem .5rem; }
+.studio-container .messages-contacts h1 { font-size: 1.45rem; margin: 0; letter-spacing: -.03em; }
+.messages-contacts input[type="search"] { margin: 0 1rem .6rem; }
+.messages-contacts ul { list-style: none; margin: 0; padding: 0 .4rem .5rem; overflow-y: auto; flex: 1; }
+.messages-contacts li button { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .6rem; border: 0; border-radius: .5rem; background: none; text-align: left; color: var(--ink); cursor: pointer; font: inherit; }
+.messages-contacts li button:hover { background: #eef3ec; }
+.messages-contacts li button[aria-current] { background: var(--active); box-shadow: inset 3px 0 var(--action); }
+.messages-contacts .profile-avatar { width: 2.4rem; }
+.messages-contact-text { display: grid; min-width: 0; flex: 1; }
+.messages-contact-text strong, .messages-contact-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.messages-contact-text small { color: #466275; }
+.messages-unread { flex: none; min-width: 1.4rem; padding: .05rem .4rem; border-radius: 1rem; background: var(--action); color: #fff; font-size: .78rem; font-weight: 750; text-align: center; }
+.messages-status { font-size: .78rem; padding: .1rem .45rem; border-radius: 1rem; background: #edf2f7; color: #466275; }
+.messages-online { background: #e6f4eb; color: #155838; }
+.messages-offline { background: #fbe4e8; color: #a11b34; }
+.messages-thread { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.messages-empty { margin: auto; max-width: 26rem; padding: 2rem; text-align: center; }
+.messages-thread-head { display: flex; align-items: center; gap: .7rem; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
+.messages-thread-head div { display: grid; }
+.messages-thread-head a { text-decoration: none; color: var(--ink); }
+.messages-thread-head small { color: #466275; }
+.messages-thread-head .profile-avatar { width: 2.4rem; }
+.studio .messages-back { display: none; border: 0; background: none; font-size: 1.3rem; cursor: pointer; color: var(--ink); }
+.messages-list { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: .35rem; background: linear-gradient(#fbfcfa, #f3f6f1); }
+.messages-older { align-self: center; margin-bottom: .5rem; }
+.messages-day { align-self: center; margin: .6rem 0 .2rem; padding: .1rem .6rem; border-radius: 1rem; background: #e7ece6; color: #466275; font-size: .78rem; }
+.messages-hint { align-self: center; }
+.messages-bubble { align-self: flex-start; max-width: min(75%, 34rem); padding: .5rem .75rem .35rem; border-radius: .9rem .9rem .9rem .25rem; background: #fff; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.messages-bubble.mine { align-self: flex-end; border-radius: .9rem .9rem .25rem .9rem; background: var(--action); border-color: var(--action); color: #fff; }
+.messages-bubble p { margin: 0; white-space: pre-wrap; }
+.messages-bubble time { display: block; margin-top: .15rem; font-size: .72rem; opacity: .7; text-align: right; }
+.messages-compose { display: flex; gap: .5rem; align-items: end; padding: .7rem; border-top: 1px solid var(--line); }
+.messages-compose textarea { flex: 1; resize: none; min-height: 2.6rem; max-height: 8rem; padding: .6rem .75rem; border: 1px solid #91aabd; border-radius: .6rem; font: inherit; color: var(--ink); }
+.messages-error { margin: 0 .8rem .6rem; }
+@media (max-width: 700px) {
+  .messages-page { padding-top: .75rem; width: min(71rem, 100% - 1rem); }
+  .messages-shell { grid-template-columns: 1fr; height: calc(100dvh - 15rem); min-height: 24rem; }
+  .messages-shell.has-thread .messages-contacts, .messages-shell:not(.has-thread) .messages-thread { display: none; }
+  .messages-contacts { border-right: 0; }
+  .studio .messages-back { display: inline-block; }
+  .messages-bubble { max-width: 85%; }
+}

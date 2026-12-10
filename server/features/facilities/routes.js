@@ -7,7 +7,12 @@ const { clean, roomCatalog, roomLabel, meetingEnd } = require('./store');
 const { scheduleZone, parseScheduleInstant } = require('../journal/scheduleTime');
 
 const router = express.Router();
-router.use(authenticate, isAdmin);
+// Справочник и поиск свободных аудиторий открыты преподавателю для заявок на пары, остальное — администратору.
+const teacherReads = new Set(['/', '/find-free', '/availability']);
+router.use(authenticate, (req, res, next) => {
+  if (req.user.role === 'teacher' && req.method === 'GET' && teacherReads.has(req.path)) return next();
+  return isAdmin(req, res, next);
+});
 router.use(require('./merge'));
 
 router.get('/', async (_req, res) => {

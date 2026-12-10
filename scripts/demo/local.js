@@ -76,7 +76,7 @@ async function startDemo(action) {
     POSTGRES_PASSWORD: randomBytes(24).toString('hex'),
     JWT_SECRET: randomBytes(32).toString('hex'),
     LMS_ADMIN_EMAIL: 'admin@semester.test',
-    LMS_ADMIN_PASSWORD: randomBytes(16).toString('hex'),
+    LMS_ADMIN_PASSWORD: 'admin-semester', // локальный стенд на 127.0.0.1, пароль легко запомнить
     LMS_SCHEDULE_TIMEZONE: 'Europe/Minsk',
     REGISTRATION_DOMAINS: 'semester.test',
   };
@@ -88,6 +88,7 @@ async function startDemo(action) {
     const details = await seedDemo({
       directory, origin, mailbox, zone: config.LMS_SCHEDULE_TIMEZONE,
       adminLogin: { email: config.LMS_ADMIN_EMAIL, password: config.LMS_ADMIN_PASSWORD },
+      backend: (...args) => compose(directory, 'exec', '-T', 'backend', 'node', 'scripts/demo/people.js', args[0], JSON.stringify(args[1])),
     });
     await writeFile(path.join(directory, accessName), details, { mode: 0o600 });
     const pending = path.join(directory, 'current.tmp');

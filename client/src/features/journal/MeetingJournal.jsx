@@ -16,7 +16,7 @@ function RecordForm({ path, record, permission, cancelled, onSaved }) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const grade = fields.get('grade');
-    const data = leader ? { attendance: 'absent' } : { attendance: fields.get('attendance') || null, grade: grade ? Number(grade) : null };
+    const data = leader ? { attendance: currentAttendance === 'absent' ? null : 'absent' } : { attendance: fields.get('attendance') || null, grade: grade ? Number(grade) : null };
     setBusy(true);
     setResult({});
     try {
@@ -31,14 +31,16 @@ function RecordForm({ path, record, permission, cancelled, onSaved }) {
     }
   }
   return <form className="record-form" onSubmit={submit} onChange={() => setResult({})}>
-    <strong>{record.email}</strong>
+    <strong><Link to={`/people/${record.studentId}`}>{record.name || record.email}</Link>{record.name && <small className="record-email">{record.email}</small>}</strong>
     {leader ? <span>{attendanceLabels[currentAttendance] || 'Не отмечена'}</span> : <>
       <label>Посещаемость<select name="attendance" defaultValue={record.attendance || ''} disabled={cancelled}>
         <option value="">Не отмечена</option>{Object.entries(attendanceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
       <label>Оценка<input name="grade" type="number" min={1} max={10} step={1} placeholder="1–10" defaultValue={record.grade ?? ''} disabled={cancelled} /></label>
     </>}
-    <button className="studio-primary" disabled={busy || cancelled || (leader && !!currentAttendance)}>{leader ? 'Поставить Н' : 'Сохранить'}</button>
+    <button className={leader && currentAttendance === 'absent' ? 'studio-outline' : 'studio-primary'}
+      disabled={busy || cancelled || (leader && !!currentAttendance && currentAttendance !== 'absent')}>
+      {leader ? (currentAttendance === 'absent' ? 'Снять Н' : 'Поставить Н') : 'Сохранить'}</button>
     {result.error && <p className="studio-error" role="alert">{result.error}</p>}
     {result.message && <p role="status">{result.message}</p>}
   </form>;
