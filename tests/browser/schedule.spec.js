@@ -176,23 +176,23 @@ test('администратор на телефоне работает с гр�
   await expect(page.getByText('Семестр сохранён')).toBeVisible();
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: testInfo.outputPath('planning-overview-mobile.png') });
-  await page.getByRole('link', { name: 'Новая серия', exact: true }).click();
-  await page.getByLabel('Название серии').fill('Практикум ИС-21');
-  await page.getByLabel('Группа серии').selectOption(String(data.group.id));
+  await page.getByRole('link', { name: 'Повторяющиеся пары', exact: true }).click();
+  await page.getByLabel('Название', { exact: true }).fill('Практикум ИС-21');
+  await page.getByRole('combobox', { name: /^Группа/ }).selectOption(String(data.group.id));
   await page.getByLabel('Тема пары').fill('Практика по алгоритмам');
   await page.getByLabel('Курс правила').selectOption(String(data.course.id));
   await page.getByLabel('Аудитория правила').selectOption(String(data.room.id));
   await page.getByLabel('Начало первой пары').fill('2027-04-05T11:00');
   await page.getByLabel('Повторять по дату').fill('2027-04-12');
   await page.getByRole('button', { name: 'Проверить даты' }).click();
-  const preview = page.getByRole('region', { name: 'Даты серии' });
+  const preview = page.getByRole('region', { name: 'Даты пар' });
   await expect(preview.getByText('Добавится 2')).toBeVisible();
   await fits();
   await preview.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('planning-mobile.png') });
-  await preview.getByRole('button', { name: 'Сохранить серию' }).click();
+  await preview.getByRole('button', { name: 'Добавить пары в расписание' }).click();
   await expect(page.getByText('Сохранено пар: 2')).toBeVisible();
-  await page.getByRole('link', { name: 'Сохранённые серии' }).click();
+  await page.getByRole('link', { name: 'Добавленные' }).click();
   await expect(page.getByText('Практикум ИС-21')).toBeVisible();
 });
 
@@ -210,6 +210,8 @@ test('основные разделы помещаются на экране ш�
     ['/academic', 'Группы и доступ'],
     ['/journal', 'Журнал занятий'],
     ['/planning', 'Планирование семестра'],
+    ['/requests', 'Заявки на пары'],
+    ['/messages', 'Сообщения'],
   ]) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();

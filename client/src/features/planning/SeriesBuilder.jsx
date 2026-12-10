@@ -53,7 +53,7 @@ function PreviewCalendar({ entries, selected, onSelect }) {
     days.set(entry.day, summary);
   }
   const months = [...new Set([...days.keys()].map((day) => day.slice(0, 7)))];
-  return <div className="planning-months" aria-label="Календарь дат серии">
+  return <div className="planning-months" aria-label="Календарь дат">
     {months.map((month) => {
       const first = new Date(month + '-01T12:00Z');
       const size = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
@@ -85,15 +85,15 @@ function Preview({ report, filter, onFilter, onSave, busy }) {
   const visible = report.entries.filter((entry) => (!day || entry.day === day) &&
     (filter === 'all' || entry.status === filter || (filter === 'problems' && ['conflict', 'invalid'].includes(entry.status))));
   const blocked = !!(report.summary.conflict || report.summary.invalid);
-  return <section ref={heading} className="planning-preview" aria-label="Даты серии">
-    <header className="student-panel-heading"><h3>Даты серии</h3>
+  return <section ref={heading} className="planning-preview" aria-label="Даты пар">
+    <header className="student-panel-heading"><h3>Какие пары появятся</h3>
       <label>Показать<select value={filter} onChange={(event) => { setDay(null); onFilter(event.target.value); }}>
         <option value="all">Все даты</option><option value="problems">Пересечения и ошибки</option>
         <option value="ready">Готовые даты</option><option value="skipped">Пропуски</option>
       </select></label>
     </header>
     <ul className="excel-summary">{Object.entries(report.summary).map(([key, value]) => <li className={`excel-${key}`} data-empty={value === 0 || undefined} key={key}>{labels[key]} <strong>{value}</strong></li>)}</ul>
-    {blocked && <p className="studio-error">Исправьте пересечения или время. Сохранение серии заблокировано.</p>}
+    {blocked && <p className="studio-error">Исправьте пересечения или время. Добавление заблокировано.</p>}
     {!!report.entries.length && <PreviewCalendar entries={report.entries} selected={day}
       onSelect={(value) => { setDay(value); onFilter('all'); }} />}
     {day && <button type="button" className="studio-outline" onClick={() => setDay(null)}>Показать даты всех дней</button>}
@@ -108,7 +108,7 @@ function Preview({ report, filter, onFilter, onSave, busy }) {
         <span className={`planning-state excel-${entry.status}`}>{labels[entry.status]}</span>
       </li>
     ))}</ol>}
-    <button className="studio-primary" disabled={busy || blocked || !report.summary.ready} onClick={onSave}>Сохранить серию</button>
+    <button className="studio-primary" disabled={busy || blocked || !report.summary.ready} onClick={onSave}>Добавить пары в расписание</button>
   </section>;
 }
 
@@ -139,7 +139,7 @@ export default function SeriesBuilder({ term, groups, catalogue, courses, zone, 
   }
 
   return <section className="planning-surface planning-builder">
-    <h2>Новая серия занятий</h2>
+    <h2>Повторяющиеся пары</h2>
     <p className="planning-hint">Часовой пояс {zone}. Первая неделя семестра — с понедельника недели его начала. Для месячного повтора дата первой пары задаёт номер дня недели в месяце.</p>
     <form onSubmit={(event) => {
       event.preventDefault();
@@ -148,8 +148,8 @@ export default function SeriesBuilder({ term, groups, catalogue, courses, zone, 
       run(async () => setReport(await saveData(base + '/series/preview', payload())));
     }}>
       <div className="planning-rule planning-basics">
-        <label>Название серии<input value={name} maxLength={100} required disabled={busy} onChange={(event) => { setName(event.target.value); invalidate(); }} /></label>
-        <label>Группа серии<select value={groupId} required disabled={busy} onChange={(event) => {
+        <label>Название<input placeholder="Например, «Лекции по вёрстке, ИС-21»" value={name} maxLength={100} required disabled={busy} onChange={(event) => { setName(event.target.value); invalidate(); }} /></label>
+        <label>Группа<select value={groupId} required disabled={busy} onChange={(event) => {
           setGroupId(event.target.value);
           setRules((current) => current.map((rule) => ({ ...rule, courseId: '' })));
           invalidate();

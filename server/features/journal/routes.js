@@ -35,6 +35,7 @@ router.use(authenticate);
 router.use('/excel', require('./excel/routes'));
 router.use('/audit', require('./audit'));
 router.use('/planning', require('./planning/routes'));
+router.use('/requests', require('./requests'));
 
 router.get('/schedule', async (req, res) => {
   const schedule = await rows(`
@@ -228,7 +229,7 @@ router.put('/meetings/:meetingId/cancellation', async (req, res) => {
 });
 
 const roster = `
-  SELECT student.id AS "studentId", student.email, record.attendance, record.grade, enrollment.id AS "legacyEnrollmentId"
+  SELECT student.id AS "studentId", student.email, NULLIF(student."displayName", '') AS name, record.attendance, record.grade, enrollment.id AS "legacyEnrollmentId"
   FROM "Users" student
   LEFT JOIN "ClassRecords" record ON record."meetingId" = :id AND record."studentId" = student.id
   LEFT JOIN "Enrollments" enrollment ON enrollment."userId" = student.id AND enrollment."courseId" = :courseId AND :groupId IS NULL
@@ -239,9 +240,9 @@ const roster = `
 router.get('/meetings/:meetingId/records', async (req, res) => {
   const meeting = await meetingById(req.params.meetingId);
   const permission = access(req.user, meeting);
-  const records = await rows(`${roster} ORDER BY student.email`, { ...meeting, includeHistory: permission !== 'leader' });
-  const data = records.map(({ studentId, email, attendance, grade }) => permission === 'leader'
-    ? { studentId, email, attendance } : { studentId, email, attendance, grade });
+  const records = await rows(`${roster} ORDER BY COALESCE(NULLIF(student."displayName", ''), student.email)`, { ...meeting, includeHistory: permission !== 'leader' });
+  const data = records.map(({ studentId, email, name, attendance, grade }) => permission === 'leader'
+    ? { studentId, email, name, attendance } : { studentId, email, name, attendance, grade });
   return res.json({ data: { meeting, permission, records: data } });
 });
 
@@ -265,8 +266,8 @@ router.put('/meetings/:meetingId/records/:studentId', async (req, res) => {
     const permission = access(actor, meeting);
     if (meeting.cancelledAt) fail(409, 'Занятие отменено. Сначала восстановите его в расписании');
     const leader = permission === 'leader';
-    if (leader && (attendance !== 'absent' || Object.keys(req.body).some((key) => key !== 'attendance'))) {
-      fail(403, 'Староста может поставить только отметку «Н»');
+    if (leader && ((attendance !== 'absent' && attendance !== null) || Object.keys(req.body).some((key) => key !== 'attendance'))) {
+      fail(403, 'Староста может только поставить или снять отметку «Н»');
     }
     if (!leader && grade !== null && (!Number.isInteger(grade) || grade < 1 || grade > 10)) {
       fail(400, 'Укажите оценку от 1 до 10 или оставьте поле пустым');

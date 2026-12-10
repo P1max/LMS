@@ -19,6 +19,10 @@ import StudentDashboard from './features/student/StudentDashboard.jsx';
 import Catalog from './features/learning/Catalog.jsx';
 import { CourseFavoritesProvider } from './features/learning/CourseFavorites.jsx';
 import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
+import Person from './features/people/Person.jsx';
+import Requests from './features/requests/Requests.jsx';
+import Messages from './features/messages/Messages.jsx';
+import MessagesLink from './features/messages/MessagesLink.jsx';
 import './studio.css';
 
 function readAccount() {
@@ -77,6 +81,11 @@ function AccessForm({ onAccess, passwordUpdated }) {
 function CourseRoute({ account }) {
   const { courseId, lessonId } = useParams();
   return <CourseWorkspace key={`${courseId}:${account?.id ?? 'guest'}`} courseId={courseId} lessonId={lessonId} account={account} />;
+}
+
+function PersonRoute({ account }) {
+  const { userId } = useParams();
+  return <Person key={userId} account={account} />;
 }
 
 export default function Studio() {
@@ -171,10 +180,12 @@ export default function Studio() {
             {account?.role === 'student' && <NotificationsLink />}
             {canEditMaterials && <NavLink to="/materials">Материалы</NavLink>}
             {canOpenJournal && <NavLink to="/journal">Журнал</NavLink>}
-            {account?.role === 'admin' && <NavLink to="/academic">Группы и доступ</NavLink>}
+            {canEditMaterials && <NavLink to="/requests">Заявки</NavLink>}
+            {account?.role === 'admin' && <NavLink to="/academic">Группы</NavLink>}
             {account?.role === 'admin' && <NavLink to="/facilities">Аудитории</NavLink>}
+            {account && <MessagesLink accountId={account.id} />}
             <NavLink to="/discussions">Обсуждения</NavLink>
-            {account?.role === 'admin' && <NavLink to="/manage">Курсы и настройки</NavLink>}
+            {account?.role === 'admin' && <NavLink to="/manage">Курсы</NavLink>}
           </nav>
           <div className="studio-account">{account ? (
             <><Link to="/profile" className="account-profile-link" aria-label="Мой профиль"><Avatar name={account.displayName || account.email} src={avatar} />
@@ -210,6 +221,11 @@ export default function Studio() {
             <Route path="/materials" element={profileLoading ? loadingView : canEditMaterials ? <Materials account={account} /> : <Navigate to="/" replace />} />
             <Route path="/materials/groups/:groupId/courses/:courseId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsProgram account={account} /> : <Navigate to="/" replace />} />
             <Route path="/materials/groups/:groupId/courses/:courseId/lessons/:lessonId" element={profileLoading ? loadingView : canEditMaterials ? <MaterialsEditor account={account} /> : <Navigate to="/" replace />} />
+            <Route path="/messages" element={account ? <Messages key={account.id} account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
+            <Route path="/messages/:userId" element={account ? <Messages key={account.id} account={account} /> : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
+            <Route path="/requests" element={profileLoading ? loadingView : canEditMaterials ? <Requests key={account.id} account={account} /> : <Navigate to="/" replace />} />
+            <Route path="/people/:userId" element={profileLoading ? loadingView : account ? <PersonRoute account={account} />
+              : <Navigate to="/login" state={{ next: location.pathname }} replace />} />
             <Route path="/academic" element={profileLoading ? loadingView : account?.role === 'admin' ? <AcademicAdmin account={account} /> : <Navigate to="/" replace />} />
             <Route path="/planning" element={profileLoading ? loadingView : account?.role === 'admin' ? <Planning account={account} /> : <Navigate to="/catalog" replace />} />
             <Route path="/facilities" element={profileLoading ? loadingView : account?.role === 'admin' ? <Facilities account={account} /> : <Navigate to="/catalog" replace />} />

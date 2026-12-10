@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import PageBanner from '../../components/PageBanner.jsx';
 import { Link } from 'react-router-dom';
-import { getApiError, saveData } from '../../api.js';
+import { getApiError, getData, saveData } from '../../api.js';
 import { useResource } from '../../useResource.js';
 import SeriesBuilder from './SeriesBuilder.jsx';
 
@@ -22,6 +22,50 @@ function TermForm({ term, save, busy }) {
   </form>;
 }
 
+function HolidayImport({ term, onChange }) {
+  const [state, setState] = useState(null);
+  const [picked, setPicked] = useState(new Set());
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    setBusy(true);
+    try {
+      const data = await getData(`${path}/terms/${term.id}/holidays?country=BY`);
+      setPicked(new Set(data.holidays.filter(({ added }) => !added).map(({ date }) => date)));
+      setState({ data });
+    } catch (error) { setState({ error: getApiError(error) }); }
+    finally { setBusy(false); }
+  }
+  async function save() {
+    setBusy(true);
+    try {
+      const result = await saveData(`${path}/terms/${term.id}/holidays`, { country: 'BY', days: [...picked] });
+      setState({ message: `Добавлено праздников: ${result.added}` });
+      onChange();
+    } catch (error) { setState((current) => ({ ...current, error: getApiError(error) })); }
+    finally { setBusy(false); }
+  }
+  const holidays = state?.data?.holidays;
+  return <div className="holiday-import">
+    <button type="button" className="studio-outline" disabled={busy} onClick={load}>Загрузить праздники Беларуси</button>
+    <p className="planning-hint">Даты приходят из открытого API <a href="https://date.nager.at" target="_blank" rel="noreferrer">Nager.Date</a>.</p>
+    {busy && <p role="status">Запрашиваем внешний сервис…</p>}
+    {state?.error && <p role="alert" className="studio-error">{state.error}</p>}
+    {state?.message && <p role="status">{state.message}</p>}
+    {holidays && !holidays.length && <p>В датах семестра государственных праздников нет.</p>}
+    {!!holidays?.length && <>
+      <ul className="holiday-list">{holidays.map(({ date, name, added }) => <li key={date}><label>
+        <input type="checkbox" disabled={added || busy} checked={added || picked.has(date)} onChange={(event) => setPicked((current) => {
+          const next = new Set(current);
+          if (event.target.checked) next.add(date); else next.delete(date);
+          return next;
+        })} />
+        <span><strong>{dateText(date)}</strong> {name}{added && ' · уже добавлен'}</span>
+      </label></li>)}</ul>
+      <button type="button" className="studio-primary" disabled={busy || !picked.size} onClick={save}>Добавить выбранные ({picked.size})</button>
+    </>}
+  </div>;
+}
+
 function CalendarExceptions({ term, entries, onChange }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
@@ -36,7 +80,8 @@ function CalendarExceptions({ term, entries, onChange }) {
 
   return <section id="term-exceptions" className="planning-surface planning-exceptions">
     <h2>Исключения календаря</h2>
-    <p className="planning-hint">Праздники и другие отмены пропускаются при создании новых серий. Сохранённые занятия можно отменить в журнале.</p>
+    <p className="planning-hint">В эти дни повторяющиеся пары не ставятся. Сохранённые занятия можно отменить в журнале.</p>
+    <HolidayImport term={term} onChange={onChange} />
     <form className="planning-form" onSubmit={async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -61,7 +106,7 @@ function SavedSeries({ term, accountId, revision, onChange }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   async function cancel(series) {
-    if (!window.confirm(`Отменить будущие пары серии «${series.name}»?`)) return;
+    if (!window.confirm(`Отменить будущие пары «${series.name}»?`)) return;
     setBusy(true);
     setResult(null);
     try {
@@ -73,11 +118,11 @@ function SavedSeries({ term, accountId, revision, onChange }) {
   }
 
   return <section id="term-series" className="planning-surface planning-exceptions">
-    <h2>Сохранённые серии</h2>
-    {loading && !data && <p role="status">Загружаем серии…</p>}
+    <h2>Добавленные повторяющиеся пары</h2>
+    {loading && !data && <p role="status">Загружаем…</p>}
     {(error || result?.error) && <p role="alert" className="studio-error">{error || result.error}</p>}
     {result?.message && <p role="status">{result.message}</p>}
-    {data?.length === 0 && <p>Серий пока нет.</p>}
+    {data?.length === 0 && <p>Повторяющихся пар пока нет.</p>}
     {!!data?.length && <ul>{data.map((series) => <li key={series.id}>
       <div><strong>{series.name}</strong><p>{series.groupName} · всего {series.total}, предстоящих {series.upcoming}</p></div>
       {series.upcoming > 0 && <button className="studio-outline" disabled={busy}
@@ -122,9 +167,9 @@ export default function Planning({ account }) {
     </PageBanner>
     {term && <nav className="page-shortcuts" aria-label="Разделы планирования">
       <a href="#term-calendar">Календарь</a>
-      {groups.data && facilities.data && courses.data && <a href="#term-builder">Новая серия</a>}
+      {groups.data && facilities.data && courses.data && <a href="#term-builder">Повторяющиеся пары</a>}
       <a href="#term-exceptions">Праздники</a>
-      <a href="#term-series">Сохранённые серии</a>
+      <a href="#term-series">Добавленные</a>
     </nav>}
     <div className="planning-grid">
       {planning.data && <section id="term-calendar" className="planning-surface">

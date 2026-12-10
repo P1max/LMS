@@ -116,3 +116,8 @@ export async function importScheduleExcel(file, preview) {
   });
   return response.data.data;
 }
+
+export async function getPersonAvatar(userId, signal) {
+  const response = await api.get(`/people/${userId}/avatar`, { signal, responseType: 'blob' });
+  return response.data;
+}

@@ -32,7 +32,7 @@ function expandRule(rule, term, exceptions) {
   const termEnd = calendarDate(term.endsOn);
   const first = calendarDate(startsAt.slice(0, 10));
   const end = calendarDate(rule.endsOn || term.endsOn);
-  if (first < termStart || first > end || end > termEnd) fail(400, 'Даты серии должны входить в выбранный семестр');
+  if (first < termStart || first > end || end > termEnd) fail(400, 'Даты повторяющихся пар должны входить в выбранный семестр');
   if (!parseScheduleInstant(startsAt)) fail(400, 'Выберите однозначное время начала');
   if (frequency === 'monthlyLast' && first.plus({ days: 7 }).month === first.month) {
     fail(400, 'Для повтора «последний день недели» выберите первую пару на последнем таком дне месяца');

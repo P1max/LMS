@@ -34,6 +34,7 @@ const app = express();
 const server = http.createServer(app);
 const io = attachChat(server);
 const updates = attachLearningUpdates(io);
+require('./realtime/direct').attachDirectMessages(io);
 app.locals.notifyProgress = (courseId) => updates.emit('progress:changed', { courseId });
 app.locals.revokeLearningAccess = (userId) => {
   for (const socket of updates.sockets.values()) {
@@ -70,6 +71,7 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(null, {
 
 app.use('/auth', authRoutes);
 app.use('/', userRoutes);
+app.use('/people', require('./features/accounts/people'));
 app.use('/mongo/courses', mongoCourseRoutes);
 
 app.get('/health', async (req, res) => {
@@ -110,6 +112,7 @@ app.use('/discussions', discussionRoutes);
 app.use('/academic', academicRoutes);
 app.use('/facilities', require('./features/facilities/routes'));
 app.use('/notifications', notificationRoutes);
+app.use('/messages', require('./features/messages/routes'));
 
 app.use(notFoundHandler);
 app.use(errorHandler);

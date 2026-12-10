@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useResource } from '../../useResource.js';
 import { campusInputDate } from './time.js';
 
-export default function RoomFinder({ buildings, zone, revision, accountId }) {
+export default function RoomFinder({ buildings, zone, revision, accountId, pickPath = '/journal', pickLabel = 'Выбрать для пары' }) {
   const [request, setRequest] = useState(null);
   const [searchRevision, setSearchRevision] = useState(0);
   const resource = useResource(request ? `/facilities/find-free?${request}` : null, revision + searchRevision, accountId);
@@ -34,9 +34,9 @@ export default function RoomFinder({ buildings, zone, revision, accountId }) {
       <ul>{resource.data.rooms.map((room) => <li key={room.id}>
         <div><strong>{room.label}</strong>
           <p>{[room.capacity && `Мест: ${room.capacity}`, room.equipment].filter(Boolean).join(' · ')}</p></div>
-        <Link className="studio-outline" to={`/journal?${new URLSearchParams({
+        <Link className="studio-outline" to={`${pickPath}?${new URLSearchParams({
           roomId: String(room.id), at: criteria.get('at'), minutes: criteria.get('minutes'),
-        })}`}>Выбрать для пары</Link>
+        })}`}>{pickLabel}</Link>
       </li>)}</ul>
     </>}
   </details>;
