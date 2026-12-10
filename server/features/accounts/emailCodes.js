@@ -2,9 +2,9 @@ const { createHmac, randomInt } = require('node:crypto');
 const { Validator } = require('sequelize');
 const { User } = require('../../../db/postgres/models');
 const { fail } = require('../academic/store');
-const { limit, redisCommand } = require('./redis');
+const { limit, redisCommand } = require('../../services/redis');
 
-const { requireMail, sendMail } = require('./mail');
+const { requireMail, sendMail } = require('../../services/mail');
 
 const codeSeconds = 600;
 const resendSeconds = 60;

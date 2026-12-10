@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import PageBanner from '../../components/PageBanner.jsx';
+import PageBanner from '../../shared/PageBanner.jsx';
 import { Link } from 'react-router-dom';
-import { getApiError, saveData } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import { getApiError, saveData } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 import RoomConsolidation from './RoomConsolidation.jsx';
 import RoomFinder from './RoomFinder.jsx';
 import { campusInputDate } from './time.js';

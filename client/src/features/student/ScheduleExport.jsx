@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { downloadFile } from '../../downloadFile.js';
-import { getApiError, getScheduleCalendar } from '../../api.js';
+import { downloadFile } from '../../shared/downloadFile.js';
+import { getApiError, getScheduleCalendar } from '../../shared/api.js';
 
 export default function ScheduleExport() {
   const [busy, setBusy] = useState(false);

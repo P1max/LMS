@@ -1,8 +1,8 @@
 import React, { useEffect, useReducer, useState } from 'react';
-import PageBanner from '../../components/PageBanner.jsx';
+import PageBanner from '../../shared/PageBanner.jsx';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { getApiError, saveData } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import { getApiError, saveData } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 import LessonMaterial from '../learning/LessonMaterial.jsx';
 
 const kinds = { text: 'Текст', code: 'Пример кода', practice: 'Практическое задание' };

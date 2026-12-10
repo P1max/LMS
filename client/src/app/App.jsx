@@ -1,29 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { getApiError, getData, login } from './api.js';
-import Planning from './features/planning/Planning.jsx';
-import Timetable from './features/timetable/Timetable.jsx';
-import Facilities from './features/facilities/Facilities.jsx';
-import AcademicAdmin from './features/academic/AcademicAdmin.jsx';
-import CourseManagement from './features/management/CourseManagement.jsx';
-import { Discussions, DiscussionRoom } from './features/discussions/Discussions.jsx';
-import Journal from './features/journal/Journal.jsx';
-import MeetingJournal from './features/journal/MeetingJournal.jsx';
-import StudentSchedule from './features/student/StudentSchedule.jsx';
-import { Materials, MaterialsProgram, MaterialsEditor } from './features/materials/Materials.jsx';
-import { Notifications, NotificationsLink, NotificationsProvider } from './features/notifications/Notifications.jsx';
-import Profile, { Avatar, useAvatar } from './features/profile/Profile.jsx';
-import AcceptTeacherInvite from './features/profile/AcceptTeacherInvite.jsx';
-import EmailAccess from './features/profile/EmailAccess.jsx';
-import StudentDashboard from './features/student/StudentDashboard.jsx';
-import Catalog from './features/learning/Catalog.jsx';
-import { CourseFavoritesProvider } from './features/learning/CourseFavorites.jsx';
-import CourseWorkspace from './features/learning/CourseWorkspace.jsx';
-import Person from './features/people/Person.jsx';
-import Requests from './features/requests/Requests.jsx';
-import Messages from './features/messages/Messages.jsx';
-import MessagesLink from './features/messages/MessagesLink.jsx';
-import './studio.css';
+import { getApiError, getData, login } from '../shared/api.js';
+import Planning from '../features/planning/Planning.jsx';
+import Timetable from '../features/timetable/Timetable.jsx';
+import Facilities from '../features/facilities/Facilities.jsx';
+import AcademicAdmin from '../features/academic/AcademicAdmin.jsx';
+import CourseManagement from '../features/management/CourseManagement.jsx';
+import { Discussions, DiscussionRoom } from '../features/discussions/Discussions.jsx';
+import Journal from '../features/journal/Journal.jsx';
+import MeetingJournal from '../features/journal/MeetingJournal.jsx';
+import StudentSchedule from '../features/student/StudentSchedule.jsx';
+import { Materials, MaterialsProgram, MaterialsEditor } from '../features/materials/Materials.jsx';
+import { Notifications, NotificationsLink, NotificationsProvider } from '../features/notifications/Notifications.jsx';
+import Profile, { Avatar, useAvatar } from '../features/profile/Profile.jsx';
+import AcceptTeacherInvite from '../features/profile/AcceptTeacherInvite.jsx';
+import EmailAccess from '../features/profile/EmailAccess.jsx';
+import StudentDashboard from '../features/student/StudentDashboard.jsx';
+import Catalog from '../features/learning/Catalog.jsx';
+import { CourseFavoritesProvider } from '../features/learning/CourseFavorites.jsx';
+import CourseWorkspace from '../features/learning/CourseWorkspace.jsx';
+import Person from '../features/people/Person.jsx';
+import Requests from '../features/requests/Requests.jsx';
+import Messages from '../features/messages/Messages.jsx';
+import MessagesLink from '../features/messages/MessagesLink.jsx';
+import ThemeToggle from '../shared/ThemeToggle.jsx';
+import '../styles/app.css';
 
 function readAccount() {
   try {
@@ -88,7 +89,7 @@ function PersonRoute({ account }) {
   return <Person key={userId} account={account} />;
 }
 
-export default function Studio() {
+export default function App() {
   const [account, setAccount] = useState(readAccount);
   const navigate = useNavigate();
   const location = useLocation();
@@ -187,7 +188,7 @@ export default function Studio() {
             <NavLink to="/discussions">Обсуждения</NavLink>
             {account?.role === 'admin' && <NavLink to="/manage">Курсы</NavLink>}
           </nav>
-          <div className="studio-account">{account ? (
+          <div className="studio-account"><ThemeToggle />{account ? (
             <><Link to="/profile" className="account-profile-link" aria-label="Мой профиль"><Avatar name={account.displayName || account.email} src={avatar} />
               <span title={account.displayName || account.email}>Мой профиль</span></Link><button onClick={logout}>Выйти</button></>
           ) : <Link to="/login">Войти</Link>}</div>

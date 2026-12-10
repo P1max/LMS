@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import PageBanner from '../../components/PageBanner.jsx';
-import { getApiError, saveData } from '../../api.js';
+import PageBanner from '../../shared/PageBanner.jsx';
+import { getApiError, saveData } from '../../shared/api.js';
 import TeacherInvitations from './TeacherInvitations.jsx';
 import RosterImport from './RosterImport.jsx';
-import { useResource } from '../../useResource.js';
+import { useResource } from '../../shared/useResource.js';
 
 const roleLabels = { student: 'Студент', teacher: 'Преподаватель', admin: 'Администратор' };
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getApiError, saveData } from '../../api.js';
-import { useResource } from '../../useResource.js';
+import { getApiError, saveData } from '../../shared/api.js';
+import { useResource } from '../../shared/useResource.js';
 import { campusInputDate } from '../facilities/time.js';
 
 export default function MeetingEditor({ meetings, groups, courses, facilities, accountId, prefill, editing, onEdit, onSaved }) {

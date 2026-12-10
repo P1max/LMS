@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getApiError, saveData } from '../../api.js';
-import PageBanner from '../../components/PageBanner.jsx';
-import { useResource } from '../../useResource.js';
+import { getApiError, saveData } from '../../shared/api.js';
+import PageBanner from '../../shared/PageBanner.jsx';
+import { useResource } from '../../shared/useResource.js';
 import { attendanceLabels, showDate } from './meetingLabels.js';
 
 const roleLabels = { admin: 'Администратор', teacher: 'Преподаватель', leader: 'Староста' };

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useResource } from '../../useResource.js';
+import { useResource } from '../../shared/useResource.js';
 import ScheduleExport from './ScheduleExport.jsx';
 
 const fullDate = new Intl.DateTimeFormat('ru', { weekday: 'long', day: 'numeric', month: 'long' });

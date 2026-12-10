@@ -1,5 +1,5 @@
 const { createClient } = require('redis');
-const { fail } = require('../academic/store');
+const { fail } = require('../features/academic/store');
 
 const url = process.env.REDIS_URL;
 const client = url ? createClient({
@@ -39,9 +39,12 @@ if current == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 return current
 `;
 
+// Множитель лимитов нужен только изолированному тестовому стенду, где один IP делает сотни входов.
+const limitScale = Math.max(1, Number(process.env.LMS_RATE_LIMIT_SCALE) || 1);
+
 async function limit(key, max, seconds) {
   const attempts = await redisCommand((redis) => redis.eval(rateScript, { keys: [key], arguments: [String(seconds)] }));
-  if (attempts > max) fail(429, 'Слишком много попыток. Попробуйте позже');
+  if (attempts > max * limitScale) fail(429, 'Слишком много попыток. Попробуйте позже');
 }
 
 module.exports = { connectRedis, redisReady, redisCommand, limit };

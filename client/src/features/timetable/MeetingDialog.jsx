@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getApiError, saveData } from '../../api.js';
+import { getApiError, saveData } from '../../shared/api.js';
 import { campusInputDate } from '../facilities/time.js';
 import { canOpenMeetingJournal } from './week.js';
 

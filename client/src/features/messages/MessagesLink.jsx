@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { getData } from '../../api.js';
+import { getData } from '../../shared/api.js';
 
 export default function MessagesLink({ accountId }) {
   const [count, setCount] = useState(0);

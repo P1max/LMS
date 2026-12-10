@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getApiError, saveData } from '../../api.js';
+import { getApiError, saveData } from '../../shared/api.js';
 
 export default function AcceptTeacherInvite() {
   const [secret] = useState(() => window.location.hash.slice(1));

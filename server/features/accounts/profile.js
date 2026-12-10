@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 const sharp = require('sharp');
 const { User } = require('../../../db/postgres/models');
 const { fail, rows } = require('../academic/store');
-const { limit, redisReady } = require('./redis');
+const { limit, redisReady } = require('../../services/redis');
 
 const supportedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');

@@ -1,0 +1,99 @@
+/*
+  Дизайн-токены «Семестра». Палитра из двух цветов и нейтралей по правилу 60-30-10:
+  ~60% — нейтральные поверхности, ~30% — фирменный зелёный (навигация, кнопки, выбор),
+  ~10% — лаймовый акцент (активный раздел, «сегодня», ключевые метки).
+  Красный — только смысловой: ошибки и пропуски. Других цветов в интерфейсе нет.
+*/
+:root {
+  color-scheme: light;
+
+  /* Нейтрали: один оттенок, разная светлота */
+  --c-bg: #f4f5f1;
+  --c-surface: #ffffff;
+  --c-surface-2: #f8f9f6;
+  --c-soft: #eef1ec;
+  --c-line: #dde2dc;
+  --c-line-strong: #a3afa8;
+  --c-muted: #56665f;
+  --c-text: #1c2925;
+  --c-nav: #16251f;
+  --c-on-nav: #f4f7f2;
+
+  /* Фирменный цвет — зелёный */
+  --c-primary: #23574c;
+  --c-primary-strong: #173d35;
+  --c-primary-soft: #e4eee8;
+  --c-on-primary: #ffffff;
+
+  /* Акцент — лайм, не больше 10% площади */
+  --c-accent: #d9f58e;
+  --c-accent-strong: #7f9f2e;
+  --c-accent-soft: #f3fadc;
+  --c-on-accent: #1c2925;
+
+  /* Смысловой цвет — только ошибки и пропуски */
+  --c-danger: #a3243b;
+  --c-danger-soft: #fbe9ec;
+
+  --c-focus: #2f7a68;
+
+  /* Типографическая шкала 1.2 (minor third) */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-xs: .78rem;
+  --text-sm: .875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: clamp(1.8rem, 4vw, 2.6rem);
+
+  /* Три радиуса вместо тридцати */
+  --radius-sm: .375rem;
+  --radius-md: .625rem;
+  --radius-lg: 1rem;
+  --radius-pill: 999px;
+
+  /* Шаг отступов 4px */
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --shadow-sm: 0 1px 2px rgb(22 37 31 / 6%);
+  --shadow-md: 0 .4rem 1.2rem rgb(22 37 31 / 12%);
+  --shadow-lg: 0 1rem 3rem rgb(22 37 31 / 22%);
+}
+
+/* Тёмная тема — те же роли, другие значения. Включается переключателем или настройкой системы. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #101714;
+  --c-surface: #17201c;
+  --c-surface-2: #1b2521;
+  --c-soft: #222e29;
+  --c-line: #2d3a35;
+  --c-line-strong: #4c5c55;
+  --c-muted: #9db0a7;
+  --c-text: #e6ede9;
+  --c-nav: #0b110e;
+  --c-on-nav: #eef4ef;
+  --c-primary: #7cc4ad;
+  --c-primary-strong: #a3dccb;
+  --c-primary-soft: #1f3a33;
+  --c-on-primary: #0d1512;
+  --c-accent: #cdee78;
+  --c-accent-strong: #b5d75f;
+  --c-accent-soft: #2a3519;
+  --c-on-accent: #121a10;
+  --c-danger: #ff8597;
+  --c-danger-soft: #3a1d23;
+  --c-focus: #9fdcc8;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-md: 0 .4rem 1.2rem rgb(0 0 0 / 40%);
+  --shadow-lg: 0 1rem 3rem rgb(0 0 0 / 55%);
+}
+
+/* Тёмные баннеры страниц: в обеих темах остаются тёмными */
+:root { --c-banner: #203a34; --c-banner-glow: #5d7f47; }
+:root[data-theme="dark"] { --c-banner: #15261f; --c-banner-glow: #3c5a33; }

@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useResource } from '../../useResource.js';
+import { useResource } from '../../shared/useResource.js';
 import { campusInputDate } from '../facilities/time.js';
 import DaySchedule from './DaySchedule.jsx';
 import MeetingDialog from './MeetingDialog.jsx';

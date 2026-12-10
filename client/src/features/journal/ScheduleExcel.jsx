@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { exportScheduleExcel, getApiError, importScheduleExcel } from '../../api.js';
-import { downloadFile } from '../../downloadFile.js';
-import { useResource } from '../../useResource.js';
+import { exportScheduleExcel, getApiError, importScheduleExcel } from '../../shared/api.js';
+import { downloadFile } from '../../shared/downloadFile.js';
+import { useResource } from '../../shared/useResource.js';
 
 const labels = {
   ready: 'Будет добавлено', conflict: 'Пересечение', invalid: 'Ошибка', duplicate: 'Повтор в файле', existing: 'Уже в журнале',

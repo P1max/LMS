@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { setupSchedule, login } = require('./fixtures');
 
-test('личное сообщение одногруппнику приходит в открытое окно по WebSocket и помечается прочитанным', async ({ browser, request }) => {
+test('личное сообщение приходит в открытое окно по WebSocket, а страница одногруппника скрывает его оценки', async ({ browser, request }) => {
   const { firstStudent, secondStudent } = await setupSchedule(request, { withMeetings: false });
   const first = await browser.newPage();
   const second = await browser.newPage();
@@ -18,22 +18,14 @@ test('личное сообщение одногруппнику приходи�
 
     await first.reload();
     await expect(first.locator('.messages-bubble.mine').filter({ hasText: text })).toContainText('прочитано');
+
+    // Страница одногруппника: написать можно, а оценки скрыты; свою успеваемость студент видит.
+    await first.goto(`/people/${secondStudent.user.id}`);
+    await expect(first.getByText('Оценки и пропуски видят сам студент')).toBeVisible();
+    await expect(first.getByRole('link', { name: 'Написать сообщение' })).toBeVisible();
+    await first.goto(`/people/${firstStudent.user.id}`);
+    await expect(first.getByRole('region', { name: 'Успеваемость' })).toBeVisible();
   } finally {
     await Promise.all([first.close(), second.close()]);
-  }
-});
-
-test('страница человека скрывает чужую успеваемость от одногруппника', async ({ browser, request }) => {
-  const { firstStudent, secondStudent } = await setupSchedule(request, { withMeetings: false });
-  const page = await browser.newPage();
-  try {
-    await login(page, firstStudent.user.email);
-    await page.goto(`/people/${secondStudent.user.id}`);
-    await expect(page.getByText('Оценки и пропуски видят сам студент')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Написать сообщение' })).toBeVisible();
-    await page.goto(`/people/${firstStudent.user.id}`);
-    await expect(page.getByRole('region', { name: 'Успеваемость' })).toBeVisible();
-  } finally {
-    await page.close();
   }
 });

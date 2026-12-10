@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getApiError, login, register, saveData } from '../../api.js';
+import { getApiError, login, register, saveData } from '../../shared/api.js';
 
 export default function EmailAccess({ onAccess, recovery = false }) {
   const [email, setEmail] = useState('');

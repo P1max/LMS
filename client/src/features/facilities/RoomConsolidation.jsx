@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getApiError, saveData } from '../../api.js';
+import { getApiError, saveData } from '../../shared/api.js';
 
 export default function RoomConsolidation({ source, candidates, zone, onMerged }) {
   const [targetId, setTargetId] = useState('');

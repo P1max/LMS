@@ -1,7 +1,7 @@
 const { hashPassword, verifyPassword, hasCurrentHash } = require('./passwordHash');
 const jwt = require('jsonwebtoken');
 const { User } = require('../../../db/postgres/models');
-const { redisReady } = require('./redis');
+const { redisReady } = require('../../services/redis');
 const { normalizedEmail, registrationEmail, sendEmailCode, confirmEmailCode, limitLogin, codeSeconds, resendSeconds } = require('./emailCodes');
 
 function publicUser(user) {

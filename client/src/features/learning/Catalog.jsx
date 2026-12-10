@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import PageBanner from '../../components/PageBanner.jsx';
+import PageBanner from '../../shared/PageBanner.jsx';
 import { Link } from 'react-router-dom';
-import { useResource } from '../../useResource.js';
+import { useResource } from '../../shared/useResource.js';
 import { FavoriteCourseButton, useCourseFavorites } from './CourseFavorites.jsx';
 
 export default function Catalog({ account }) {
