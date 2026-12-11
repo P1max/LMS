@@ -53,8 +53,8 @@ module.exports = {
   },
   paths: {
     '/auth/login': { post: operation(accounts, 'Вход и получение JWT', { body: json(ref('Login')), codes: [200, 400, 401] }) },
-    '/auth/registration-code': { post: operation(accounts, 'Отправить код подтверждения почты', { body: json(ref('Email')), codes: [202, 400] }) },
-    '/auth/register': { post: operation(accounts, 'Зарегистрировать студента', { body: json(ref('Registration')), codes: [201, 400] }) },
+    '/auth/registration-code': { post: operation(accounts, 'Первый вход: код на почту аккаунта, созданного деканатом', { body: json(ref('Email')), codes: [202, 400] }) },
+    '/auth/register': { post: operation(accounts, 'Первый вход: подтвердить почту и задать пароль', { body: json(ref('Registration')), codes: [201, 400, 409] }) },
     '/auth/recovery-code': { post: operation(accounts, 'Запросить код восстановления', { body: json(ref('Email')), codes: [202, 400] }) },
     '/auth/password-reset': { post: operation(accounts, 'Задать новый пароль по коду', { body: json(ref('Registration')), codes: [200, 400] }) },
     '/academic/teacher-invitations': { post: operation(accounts, 'Отправить приглашение преподавателя', { secure: true, body: json(ref('Email')), codes: [201, 400, 401, 403, 409] }) },
