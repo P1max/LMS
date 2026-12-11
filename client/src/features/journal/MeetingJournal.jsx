@@ -49,7 +49,8 @@ function RecordForm({ path, record, permission, cancelled, onSaved }) {
 function JournalHistory({ path, revision, accountId }) {
   const { data, loading, error } = useResource(path, revision, accountId);
   return <section className="academic-panel">
-    <h2>Последние изменения</h2>
+    <h2>История изменений</h2>
+    <p className="student-empty">Кто и когда менял отметку или оценку — на случай спора со студентом.</p>
     {loading && !data && <p role="status">Загружаем историю…</p>}
     {error && <p role="alert">{error}</p>}
     {data?.length === 0 && <p>Изменений пока нет.</p>}

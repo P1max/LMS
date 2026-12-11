@@ -75,7 +75,8 @@ function AccessForm({ onAccess, passwordUpdated }) {
           <button className="studio-primary" disabled={busy}>Войти</button>
         </form>
         <div className="access-links"><Link to="/recovery" state={location.state}>Забыли пароль?</Link>
-        <Link to="/register" state={location.state}>Создать аккаунт студента</Link></div>
+        <Link to="/register" state={location.state}>Первый вход</Link></div>
+        <p className="access-hint">Аккаунты студентов создаёт деканат. При первом входе подтвердите почту кодом и задайте пароль.</p>
       </section>
     </main>
   );

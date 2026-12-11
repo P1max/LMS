@@ -31,6 +31,8 @@ function requireMail() {
 
 function sendMail(email, subject, text) {
   requireMail();
+  // Зона .test зарезервирована и недоставима: демо-аккаунты на живом сайте не должны слать отказы в ящик отправителя.
+  if (gmail && email.endsWith('.test')) return console.log(`Письмо для демо-адреса ${email} пропущено`);
   if (gmail) return sendViaGmail({ from: SMTP_FROM, to: email, subject, text });
   return transport.sendMail({ from: SMTP_FROM, to: { address: email, name: '' }, subject, text });
 }

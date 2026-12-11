@@ -24,7 +24,7 @@ export default function Journal({ account }) {
   const prefill = {
     roomId: facilities.data?.rooms.some(({ id, enabled }) => enabled && String(id) === roomParam) ? roomParam : '',
     at: /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(slotParam) ? slotParam : '',
-    minutes: Number.isInteger(durationParam) && durationParam >= 5 && durationParam <= 480 ? durationParam : 90,
+    minutes: Number.isInteger(durationParam) && durationParam >= 5 && durationParam <= 480 ? durationParam : 85,
   };
   const meetings = useResource('/journal/meetings', revision, account.id);
   const rows = meetings.data || [];

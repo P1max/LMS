@@ -1,10 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useResource } from '../../shared/useResource.js';
 import { campusInputDate } from '../facilities/time.js';
 import DaySchedule from './DaySchedule.jsx';
 import MeetingDialog from './MeetingDialog.jsx';
-import { addDays, clock, dateFromDay, layoutWeek, weekAnchor } from './week.js';
+import { addDays, clock, dateFromDay, layoutWeek, nearestPair, pairMinutes, pairStarts, weekAnchor } from './week.js';
 import './timetable.css';
 
 const dayName = new Intl.DateTimeFormat('ru', { weekday: 'long', timeZone: 'UTC' });
@@ -22,6 +22,7 @@ export default function Timetable({ account }) {
   const [params, setParams] = useSearchParams();
   const date = params.get('week');
   const dayView = params.get('view') === 'day';
+  const highlight = params.get('highlight');
   const anchor = weekAnchor(date);
   const [revision, setRevision] = useState(0);
   const [filters, setFilters] = useState({});
@@ -32,7 +33,7 @@ export default function Timetable({ account }) {
   const [target, setTarget] = useState(null);
   const admin = account.role === 'admin';
   const { data, loading, error } = useResource(anchor ? `/journal/schedule/week?week=${encodeURIComponent(anchor)}` : '/journal/schedule/week',
-    revision, `${account.id}:${account.role}:${account.groupId}:${account.subgroup}`);
+    revision, `${account.id}:${account.role}:${account.groupId}:${account.subgroup}`, { keep: true });
 
   const week = data?.week;
   const zone = data?.zone;
@@ -45,7 +46,7 @@ export default function Timetable({ account }) {
   const columns = useMemo(() => zone ? layoutWeek(days, matching, zone) : [], [days, matching, zone]);
   const cards = columns.flatMap((column) => column.cards);
   const firstHour = Math.min(8, ...cards.map((card) => Math.floor(card.from / 60)));
-  const lastHour = Math.max(19, ...cards.map((card) => Math.ceil(card.visualEnd / 60)));
+  const lastHour = Math.max(admin ? 22 : 19, ...cards.map((card) => Math.ceil(card.visualEnd / 60)));
   const firstMinute = firstHour * 60;
   const height = (lastHour - firstHour) * 60 * pixelsPerMinute;
   const firstDay = days[0];
@@ -57,6 +58,11 @@ export default function Timetable({ account }) {
   const cancelled = visibleMeetings.filter((meeting) => meeting.cancelledAt).length;
   const pageStart = dayView ? selectedDay : firstDay;
   const step = dayView ? 1 : 7;
+
+  // Переход из брони: прокрутить к нужной паре, она подсвечена.
+  useEffect(() => {
+    if (highlight && data) document.querySelector('.week-card-highlight')?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+  }, [highlight, data]);
 
   function navigate(day, showDay = dayView) {
     const next = new URLSearchParams();
@@ -74,7 +80,7 @@ export default function Timetable({ account }) {
 
   function dropTime(event) {
     const offset = (event.clientY - event.currentTarget.getBoundingClientRect().top - drag.current.offset) / pixelsPerMinute;
-    return Math.max(0, Math.min(23 * 60 + 45, Math.round((firstMinute + offset) / 15) * 15));
+    return nearestPair(firstMinute + offset);
   }
 
   function dragOver(event, day) {
@@ -160,7 +166,7 @@ export default function Timetable({ account }) {
           <button type="button" className="studio-outline" aria-label={dayView ? 'Следующий день' : 'Следующая неделя'}
             disabled={!pageStart || addDays(pageStart, step) > '9998-12-31'} onClick={() => navigate(addDays(pageStart, step))}>→</button>
         </div>
-        {admin && !dayView && <p className="week-move-hint">Чтобы перенести пару, перетащите её или откройте карточку.</p>}
+        {admin && !dayView && <p className="week-move-hint">Перетащите пару — она встанет на начало ближайшей пары по звонкам. Любое время — в карточке.</p>}
         <label>Перейти к дате<input aria-label="Перейти к дате" type="date" name="week" min="1900-01-01" max="9998-12-31"
           value={(dayView ? selectedDay : week) || date || ''} onChange={(event) => { if (event.target.value && event.target.validity.valid) navigate(event.target.value); }} /></label>
       </div>
@@ -170,11 +176,11 @@ export default function Timetable({ account }) {
       </details> : filterControls}
     </section>
     {notice && <p role="status" className="week-check-result week-notice">{notice}</p>}
-    {loading && <p role="status">Загружаем расписание…</p>}
+    {loading && !data && <p role="status">Загружаем расписание…</p>}
     {error && <p role="alert" className="studio-error">{error}</p>}
     {data && <>
       <div className="week-summary">
-        <p><strong>{visibleMeetings.length - cancelled}</strong> запланировано{cancelled > 0 && <> <span aria-hidden="true">·</span> {cancelled} отменено</>}</p>
+        <p aria-busy={loading || undefined}><strong>{visibleMeetings.length - cancelled}</strong> запланировано{cancelled > 0 && <> <span aria-hidden="true">·</span> {cancelled} отменено</>}</p>
         {!dayView && <div className="week-key" aria-label="Обозначения">
           <span data-audience="all">Общие пары</span><span data-audience="1">Подгруппа 1</span><span data-audience="2">Подгруппа 2</span>
         </div>}
@@ -195,19 +201,20 @@ export default function Timetable({ account }) {
             {holidays.has(day) && <small className="week-holiday" title={holidays.get(day)}>{holidays.get(day)}</small>}
           </div>)}
           <div className="week-axis" aria-hidden="true" style={{ height }}>
-            {Array.from({ length: lastHour - firstHour }, (_, index) =>
-              <span key={index} style={{ top: index * 60 * pixelsPerMinute }}>{clock((firstHour + index) * 60)}</span>)}
+            {pairStarts.filter((start) => start + pairMinutes <= lastHour * 60).map((start) =>
+              <span key={start} style={{ top: (start - firstMinute) * pixelsPerMinute }}>{clock(start)}</span>)}
           </div>
           {columns.map(({ day, cards: lessons, lanes }, index) => <section className="week-day" key={day}
             data-weekend={index >= 5 || undefined}
             aria-label={longDate.format(dateFromDay(day))} style={{ height, '--week-hour': `${60 * pixelsPerMinute}px` }}
             onDragOver={(event) => dragOver(event, day)} onDrop={(event) => drop(event, day)}>
+            {pairStarts.map((start) => <i key={start} className="week-slot" aria-hidden="true" style={{ top: (start - firstMinute) * pixelsPerMinute }} />)}
             {!lessons.length && <p className="week-free">{holidays.has(day) ? 'Праздник' : activeFilters ? 'Нет совпадений' : 'Нет пар'}</p>}
             {lessons.map(({ meeting, from, visualEnd, lane, continuation }) => {
               const time = campusInputDate(meeting.startsAt, data.zone).slice(11);
               const movable = admin && !meeting.cancelledAt && !continuation;
               return <button type="button" key={meeting.id} draggable={movable}
-                className={`week-card${meeting.cancelledAt ? ' week-card-cancelled' : ''}`} data-audience={meeting.subgroup ?? 'all'}
+                className={`week-card${meeting.cancelledAt ? ' week-card-cancelled' : ''}${String(meeting.id) === highlight ? ' week-card-highlight' : ''}`} data-audience={meeting.subgroup ?? 'all'}
                 aria-label={`${meeting.title}, ${continuation ? 'продолжение' : time}, ${meeting.room}${meeting.cancelledAt ? ', отменена' : ''}`}
                 onClick={() => setSelection({ meeting })} onDragStart={movable ? (event) => dragStart(event, meeting) : undefined}
                 onDragEnd={movable ? dragEnd : undefined}

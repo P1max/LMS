@@ -16,6 +16,11 @@ export function canOpenMeetingJournal(account, meeting) {
     (account.isGroupLeader && account.groupId === meeting.groupId);
 }
 
+// Звонки БГУИР: пара 1 ч 25 мин, перетаскивание прилипает к началу ближайшей пары.
+export const pairStarts = [510, 605, 720, 815, 930, 1025, 1140, 1235];
+export const pairMinutes = 85;
+export const nearestPair = (minute) => pairStarts.reduce((best, start) => Math.abs(start - minute) < Math.abs(best - minute) ? start : best);
+
 export const clock = (minute) => [Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, '0')).join(':');
 const minuteOf = (local) => Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
 

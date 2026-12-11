@@ -109,7 +109,7 @@ test('перенос требует подтверждения и повторн
   await expect(dialog).toBeHidden();
 
   await card.dragTo(target, { sourcePosition: { x: 30, y: 12 }, targetPosition: { x: 80, y: 174 } });
-  await expect(next).toHaveValue(at('10:00', tuesday));
+  await expect(next).toHaveValue(at('10:05', tuesday)); // перетаскивание прилипает к началу пары по звонкам
   await check.click();
   await expect(confirm).toBeVisible();
   await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click();
@@ -202,7 +202,7 @@ test('основные разделы помещаются на экране ш�
   for (const [path, title] of [
     ['/catalog', 'Каталог курсов'],
     ['/courses/' + data.course.id, 'Алгоритмы'],
-    ['/materials', 'Материалы групп'],
+    ['/materials', 'Материалы занятий'],
     ['/discussions', 'Обсуждения'],
     ['/facilities', 'Аудитории'],
     ['/manage', 'Управление курсами'],

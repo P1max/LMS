@@ -44,7 +44,7 @@ function RequestForm({ assignments, rooms, zone, onSent }) {
     </select></label>
     <label>Тема пары<input name="title" maxLength={120} placeholder="Например, консультация перед экзаменом" required /></label>
     <label>Начало ({zone})<input name="startsAt" type="datetime-local" defaultValue={params.get('at') || ''} required /></label>
-    <label>Длительность, мин<input name="durationMinutes" type="number" min={5} max={480} defaultValue={params.get('minutes') || 90} required /></label>
+    <label>Длительность, мин<input name="durationMinutes" type="number" min={5} max={480} defaultValue={params.get('minutes') || 85} required /></label>
     <label>Аудитория<select name="roomId" defaultValue={params.get('roomId') || ''} required>
       <option value="" disabled>Выберите аудиторию</option>
       {rooms.map((room) => <option key={room.id} value={room.id}>{room.label}{room.capacity ? ` · ${room.capacity} мест` : ''}</option>)}
@@ -77,7 +77,7 @@ function RequestCard({ item, zone, isAdmin, accountId, onChange }) {
       <p>{item.groupName}{item.subgroup ? `, подгруппа ${item.subgroup}` : ''} — {item.courseTitle}</p>
       {isAdmin && <p>Преподаватель: <Link to={`/people/${item.teacherId}`}>{item.teacherName}</Link></p>}
       {item.comment && <p className="request-note">«{item.comment}»</p>}
-      {item.meetingId && item.status === 'approved' && <p><Link to={`/schedule/week?week=${item.startsAt.slice(0, 10)}`}>Посмотреть в расписании</Link></p>}
+      {item.meetingId && item.status === 'approved' && <p><Link to={`/schedule/week?week=${item.startsAt.slice(0, 10)}&highlight=${item.meetingId}`}>Посмотреть в расписании</Link></p>}
     </div>
     {item.status === 'approved' && item.meetingId && (isAdmin || item.teacherId === accountId) && Date.parse(item.startsAt) > Date.now() &&
       <div className="request-actions"><button className="studio-outline" disabled={busy}

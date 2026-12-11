@@ -7,7 +7,7 @@ const tuesday = '2027-03-02';
 const at = (time, day = monday) => `${day}T${time}`;
 
 function api(request, token) {
-  return async (method, path, data, status = 200, headers = {}) => {
+  const call = async (method, path, data, status = 200, headers = {}) => {
     const response = await request.fetch('/api' + path, {
       method, data, headers: { ...headers, ...(token && { Authorization: `Bearer ${token}` }) },
     });
@@ -15,6 +15,8 @@ function api(request, token) {
     expect(response.status(), `${method} ${path}${result.error ? ': ' + result.error : ''}`).toBe(status);
     return result.data ?? result;
   };
+  call.request = request;
+  return call;
 }
 
 async function readMail(email, subject) {
@@ -40,7 +42,10 @@ async function verificationCode(email, subject) {
   return code;
 }
 
+// Аккаунт создаёт администратор, студент активирует его кодом из письма.
 async function createStudent(publicApi, email) {
+  const admin = await publicApi('POST', '/auth/login', { email: process.env.LMS_ADMIN_EMAIL, password: process.env.LMS_ADMIN_PASSWORD });
+  await api(publicApi.request, admin.token)('POST', '/academic/users', { email }, 201);
   await publicApi('POST', '/auth/registration-code', { email }, 202);
   const code = await verificationCode(email, 'Код регистрации в Семестре');
   await publicApi('POST', '/auth/register', { email, password, code }, 201);

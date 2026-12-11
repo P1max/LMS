@@ -36,7 +36,7 @@ export default function EmailAccess({ onAccess, recovery = false }) {
       setStep('code');
       setNotice(recovery
         ? 'Если адрес подтверждён, на него придёт код. Проверьте папку «Спам».'
-        : 'Проверьте почту, включая папку «Спам». Если аккаунт уже есть, войдите с паролем.');
+        : 'Если деканат создал аккаунт на этот адрес, придёт код. Проверьте папку «Спам». Уже активировали аккаунт — войдите с паролем.');
     } catch (requestError) {
       setError(getApiError(requestError));
     } finally {
@@ -70,7 +70,8 @@ export default function EmailAccess({ onAccess, recovery = false }) {
 
   return <main className="studio-container">
     <section className="access-panel">
-      <h1>{recovery ? 'Восстановление доступа' : 'Создать аккаунт'}</h1>
+      <h1>{recovery ? 'Восстановление доступа' : 'Первый вход'}</h1>
+      {!recovery && step === 'email' && <p>Введите почту, которую вы сообщили деканату. Мы пришлём код, после него вы зададите пароль.</p>}
       <p className="registration-step">Шаг {step === 'email' ? '1' : '2'} из 2</p>
       {step === 'code' && <p className="registration-address">Код для <strong>{email}</strong></p>}
       <form onSubmit={confirm}>
@@ -81,7 +82,7 @@ export default function EmailAccess({ onAccess, recovery = false }) {
           <label>{recovery ? 'Новый пароль' : 'Пароль'}<input name="password" autoComplete="new-password" type="password" minLength={8} maxLength={72} required /></label>
         </>}
         {error && <p className="studio-error" role="alert">{error}</p>}
-        <button className="studio-primary" disabled={busy}>{step === 'email' ? 'Получить код' : recovery ? 'Сохранить новый пароль' : 'Подтвердить и войти'}</button>
+        <button className="studio-primary" disabled={busy}>{step === 'email' ? 'Получить код' : recovery ? 'Сохранить новый пароль' : 'Задать пароль и войти'}</button>
       </form>
       {step === 'code' && <>
         {notice && <p role="status">{notice}</p>}
@@ -90,7 +91,7 @@ export default function EmailAccess({ onAccess, recovery = false }) {
           <button className="studio-outline" disabled={busy} onClick={() => { setStep('email'); setError(''); }}>Изменить адрес</button>
         </div>
       </>}
-      <p><Link to="/login" state={location.state}>{recovery ? 'Вернуться ко входу' : 'Уже есть аккаунт? Войти'}</Link></p>
+      <p><Link to="/login" state={location.state}>{recovery ? 'Вернуться ко входу' : 'Уже задали пароль? Войти'}</Link></p>
     </section>
   </main>;
 }

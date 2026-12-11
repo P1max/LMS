@@ -12,7 +12,6 @@ const purposes = {
   registration: { subject: 'Код регистрации в Семестре' },
   recovery: { subject: 'Код восстановления доступа к Семестру' },
 };
-const domains = new Set((process.env.REGISTRATION_DOMAINS || '').toLowerCase().split(',').map((domain) => domain.trim()).filter(Boolean));
 function normalizedEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
@@ -20,14 +19,6 @@ function normalizedEmail(value) {
 function validatedEmail(value) {
   const email = normalizedEmail(value);
   if (email.length > 254 || !Validator.isEmail(email)) fail(400, 'Укажите действительный адрес электронной почты');
-  return email;
-}
-
-function registrationEmail(value) {
-  const email = validatedEmail(value);
-  if (domains.size && !domains.has(email.split('@').at(-1))) {
-    fail(400, 'Для регистрации используйте почту своего учебного заведения');
-  }
   return email;
 }
 
@@ -71,7 +62,8 @@ async function sendEmailCode(purpose, email, ip) {
   if (!reserved) fail(429, 'Новый код можно запросить через минуту');
   await limit(`lms:${purpose}:mail:${digest(purpose + '-email', email)}`, 6, 3600);
   const user = await User.findOne({ where: { email }, attributes: ['emailVerifiedAt', 'sessionVersion'] });
-  if (purpose === 'registration' ? !!user : !user?.emailVerifiedAt) return;
+  // Первый вход — только для аккаунта, созданного деканатом и ещё не подтверждённого; восстановление — для подтверждённых.
+  if (!user || (purpose === 'registration') === Boolean(user.emailVerifiedAt)) return;
 
   const code = String(randomInt(100000, 1000000));
   const hash = codeDigest(purpose, email, code, user?.sessionVersion ?? 0);
@@ -101,4 +93,4 @@ async function limitLogin(email, ip) {
   await limit(`lms:login:account:${digest('login', ip + '\0' + email)}`, 15, 900);
 }
 
-module.exports = { normalizedEmail, validatedEmail, registrationEmail, sendEmailCode, confirmEmailCode, limitLogin, codeSeconds, resendSeconds };
+module.exports = { normalizedEmail, validatedEmail, sendEmailCode, confirmEmailCode, limitLogin, codeSeconds, resendSeconds };

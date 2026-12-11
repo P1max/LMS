@@ -2,25 +2,29 @@ const { test, expect } = require('@playwright/test');
 const { randomBytes, randomUUID } = require('node:crypto');
 const { api, login, readMail, verificationCode } = require('./fixtures');
 
-test('регистрация подтверждает почту, восстановление пароля завершает старую сессию', async ({ page, request }) => {
+test('первый вход подтверждает почту созданного админом аккаунта, восстановление пароля завершает старую сессию', async ({ page, request }) => {
   const email = `access-${randomUUID()}@semester.test`;
   const password = randomBytes(12).toString('hex');
   const replacement = randomBytes(12).toString('hex');
   const publicApi = api(request);
+  // Без аккаунта от деканата задать пароль нельзя: код на такой адрес не отправляется.
+  await publicApi('POST', '/auth/register', { email, password, code: '123456' }, 400);
+  const admin = await publicApi('POST', '/auth/login', { email: process.env.LMS_ADMIN_EMAIL, password: process.env.LMS_ADMIN_PASSWORD });
+  await api(request, admin.token)('POST', '/academic/users', { email, displayName: 'Первокурсник' }, 201);
 
   await page.goto('/login');
-  await page.getByRole('link', { name: 'Создать аккаунт студента' }).click();
+  await page.getByRole('link', { name: 'Первый вход' }).click();
   await page.getByLabel('Электронная почта').fill(email);
   await page.getByRole('button', { name: 'Получить код' }).click();
 
   const code = await verificationCode(email, 'Код регистрации в Семестре');
   await page.getByLabel('Код из письма').fill(code === '000000' ? '000001' : '000000');
   await page.getByLabel('Пароль', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Подтвердить и войти' }).click();
+  await page.getByRole('button', { name: 'Задать пароль и войти' }).click();
   await expect(page.getByRole('alert')).toContainText('Код неверен');
 
   await page.getByLabel('Код из письма').fill(code);
-  await page.getByRole('button', { name: 'Подтвердить и войти' }).click();
+  await page.getByRole('button', { name: 'Задать пароль и войти' }).click();
   await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
   const session = await publicApi('POST', '/auth/login', { email, password });
   const oldSession = api(request, session.token);
