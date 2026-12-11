@@ -17,7 +17,7 @@ export default function Catalog({ account }) {
   return (
     <main className="studio-container catalog">
       <PageBanner title="Каталог курсов" description="Выберите курс и откройте его программу.">
-        <a href="/catalog/print">Версия для печати</a>
+        {account?.role === 'admin' && <a href="/catalog/print" title="Страница собирается на сервере шаблоном EJS — для стенда кафедры или приёмной комиссии">Каталог для печати</a>}
       </PageBanner>
       <section className="catalog-list" aria-label="Опубликованные курсы">
         <div className="catalog-tools">

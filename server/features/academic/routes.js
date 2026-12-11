@@ -6,7 +6,7 @@ const { authenticate, isAdmin } = require('../../http/middleware/auth');
 const { subgroupValue } = require('../journal/subgroups');
 const { validId, fail, rows, asAdmin } = require('./store');
 
-const { rosterEmails, reviewRoster, addRoster } = require('./roster');
+const { rosterEntries, reviewRoster, addRoster, createPendingAccount } = require('./roster');
 
 const { listInvitations, sendInvitation, revokeInvitation } = require('../accounts/teacherInvitations');
 
@@ -55,14 +55,14 @@ router.post('/groups', async (req, res) => {
 router.post('/groups/:groupId/roster/preview', async (req, res) => {
   const { groupId } = req.params;
   if (!validId(groupId)) fail(400, 'Выберите учебную группу');
-  res.json({ data: await reviewRoster(groupId, rosterEmails(req.body?.emails)) });
+  res.json({ data: await reviewRoster(groupId, rosterEntries(req.body?.emails)) });
 });
 
 router.post('/groups/:groupId/roster', async (req, res) => {
   const { groupId } = req.params;
   if (!validId(groupId)) fail(400, 'Выберите учебную группу');
-  const emails = rosterEmails(req.body?.emails);
-  res.json({ data: await asAdmin(req.user, (transaction) => addRoster(groupId, emails, transaction)) });
+  const entries = rosterEntries(req.body?.emails);
+  res.json({ data: await asAdmin(req.user, (transaction) => addRoster(groupId, entries, transaction)) });
 });
 
 router.put('/groups/:groupId', async (req, res) => {
@@ -106,6 +106,12 @@ router.delete('/groups/:groupId', async (req, res) => {
     throw error;
   }
   res.sendStatus(204);
+});
+
+// Один аккаунт студента без группы; пароль студент задаёт при первом входе.
+router.post('/users', async (req, res) => {
+  const [entry] = rosterEntries([`${req.body?.displayName || ''} ${req.body?.email || ''}`]);
+  res.status(201).json({ data: await asAdmin(req.user, (transaction) => createPendingAccount(entry, transaction)) });
 });
 
 router.put('/users/:userId', async (req, res) => {

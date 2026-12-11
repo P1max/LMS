@@ -61,7 +61,6 @@ services:
       LMS_DIRECT_API_ORIGIN: http://localhost:${BACKEND_PORT:-5001}
       REDIS_URL: redis://redis:6379
       LMS_RATE_LIMIT_SCALE: ${LMS_RATE_LIMIT_SCALE:-1}
-      REGISTRATION_DOMAINS: ${REGISTRATION_DOMAINS:-}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       SMTP_TLS_MODE: plain

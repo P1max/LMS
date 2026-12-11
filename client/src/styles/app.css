@@ -207,7 +207,7 @@
 .discussion-panel { background: var(--c-surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .discussion-toolbar { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
 .discussion-toolbar p { margin: 0; color: var(--c-muted); }
-.discussion-thread { height: min(53vh, 33rem); overflow-y: auto; overscroll-behavior: contain; list-style: none; padding: 0; margin: 0; }
+.discussion-thread { height: min(46vh, 28rem); overflow-y: auto; list-style: none; padding: 0; margin: 0; }
 .discussion-thread li { padding: .9rem 1rem; border-bottom: 1px solid var(--line); }
 .discussion-thread li.discussion-own { background: var(--c-primary-soft); }
 .discussion-thread p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0 0; }
@@ -264,6 +264,7 @@
 @media (max-width: 680px) { .profile-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .access-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .55rem 1rem; }
+.access-hint { margin: .9rem 0 0; color: var(--c-muted); font-size: .9rem; }
 .profile-security { grid-column: 2; }
 @media (max-width: 680px) { .profile-security { grid-column: auto; } }
 
@@ -757,7 +758,7 @@ button.planning-calendar-day[aria-pressed="true"] { outline: 2px solid var(--act
 .messages-contacts { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--c-surface-2); }
 .messages-contacts header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 1rem 1rem .5rem; }
 .studio-container .messages-contacts h1 { font-size: 1.45rem; margin: 0; letter-spacing: -.03em; }
-.messages-contacts input[type="search"] { margin: 0 1rem .6rem; }
+.messages-contacts input[type="search"] { box-sizing: border-box; width: auto; margin: 0 1rem .6rem; }
 .messages-contacts ul { list-style: none; margin: 0; padding: 0 .4rem .5rem; overflow-y: auto; flex: 1; }
 .messages-contacts li button { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .6rem; border: 0; border-radius: var(--radius-md); background: none; text-align: left; color: var(--ink); cursor: pointer; font: inherit; }
 .messages-contacts li button:hover { background: var(--c-primary-soft); }

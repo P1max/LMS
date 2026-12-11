@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { getApiError, getData } from './api.js';
 
-export function useResource(path, revision = 0, identity = null) {
+// keep: пока грузится новый адрес, показывать прежние данные (листание недель без мигания и прыжка страницы).
+export function useResource(path, revision = 0, identity = null, { keep = false } = {}) {
   const [request, setRequest] = useState(null);
 
   useEffect(() => {
@@ -20,7 +21,9 @@ export function useResource(path, revision = 0, identity = null) {
   }, [path, revision, identity]);
 
   if (!path) return {};
-  if (request?.path !== path || request?.identity !== identity) return { loading: true };
+  if (request?.path !== path || request?.identity !== identity) {
+    return keep && request?.data && request.identity === identity ? { data: request.data, loading: true } : { loading: true };
+  }
   if (request.revision !== revision) return { data: request.data, loading: true };
   return request;
 }

@@ -82,7 +82,6 @@ async function startDemo(action) {
     LMS_ADMIN_EMAIL: 'admin@semester.test',
     LMS_ADMIN_PASSWORD: 'admin-semester', // локальный стенд на 127.0.0.1, пароль легко запомнить
     LMS_SCHEDULE_TIMEZONE: 'Europe/Minsk',
-    REGISTRATION_DOMAINS: 'semester.test',
   };
   const env = Object.entries(config).map(([key, value]) => `${key}=${value}`).join('\n');
   await writeFile(path.join(directory, envName), env + '\n', { mode: 0o600 });
@@ -125,7 +124,7 @@ async function seedHosted() {
     FRONTEND_PORT: '8090', BACKEND_PORT: '5090', MAILPIT_PORT: '8035',
     POSTGRES_PASSWORD: randomBytes(24).toString('hex'), JWT_SECRET: randomBytes(32).toString('hex'),
     LMS_ADMIN_EMAIL: 'admin@semester.test', LMS_ADMIN_PASSWORD: HOSTED_ADMIN_PASSWORD,
-    LMS_SCHEDULE_TIMEZONE: 'Europe/Minsk', REGISTRATION_DOMAINS: 'semester.test',
+    LMS_SCHEDULE_TIMEZONE: 'Europe/Minsk',
     HOSTED_DATABASE_URL, HOSTED_MONGO_URI,
   };
   const env = Object.entries(config).map(([key, value]) => `${key}=${value}`).join('\n');

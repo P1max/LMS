@@ -1,6 +1,7 @@
 // Запускается внутри контейнера backend из `npm run demo`: массово создаёт учётные записи и демо-переписку.
 // users <json>    — [{ email, name, role, password }], уже существующие адреса пропускаются
 // messages <json> — [{ from, to, text, minutesAgo }] по адресам почты
+// discussions <json> — сообщения обсуждений групп, см. ниже
 const { sequelize } = require('../../db/postgres/models');
 const { hashPassword } = require('../../server/features/accounts/passwordHash');
 
@@ -33,8 +34,28 @@ async function messages(list) {
   await require('mongoose').disconnect();
 }
 
+// discussions <json> — [{ groupId, courseId, lessonId, from, text, minutesAgo }]: история обсуждений групп
+async function discussions(list) {
+  const { connectMongo } = require('../../db/mongo/db');
+  const DiscussionMessage = require('../../db/mongo/models/discussionMessage');
+  const { randomUUID } = require('node:crypto');
+  await connectMongo();
+  const [found] = await sequelize.query('SELECT id, email, role, "displayName" FROM "Users"');
+  const people = new Map(found.map((person) => [person.email, person]));
+  for (const { groupId, courseId, lessonId, from, text, minutesAgo } of list) {
+    const person = people.get(from);
+    if (!person) throw new Error(`Нет пользователя ${from}`);
+    const at = new Date(Date.now() - minutesAgo * 60000);
+    await DiscussionMessage.collection.insertOne({
+      groupId, courseId, lessonId, authorId: person.id, author: person.displayName || person.email, authorRole: person.role,
+      clientId: randomUUID(), text, createdAt: at, updatedAt: at,
+    });
+  }
+  await require('mongoose').disconnect();
+}
+
 const [action, payload] = process.argv.slice(2);
-const work = { users, messages }[action];
+const work = { users, messages, discussions }[action];
 if (!work || !payload) {
   console.error('Использование: node scripts/demo/people.js users|messages <json>');
   process.exit(1);

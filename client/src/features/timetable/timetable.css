@@ -300,3 +300,13 @@
   .week-navigation label { display: flex; justify-self: stretch; justify-content: space-between; align-items: center; }
   .week-navigation label input { width: 9rem; }
 }
+
+/* Карточка пары помещается целиком: название в две строки, группа и аудитория в одну. */
+.week-card strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .8rem; line-height: 1.18; }
+.week-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .74rem; margin-top: .1rem; }
+.week-axis span { transform: translateY(-.1rem); }
+.studio .week-day { background-image: none; }
+.week-slot { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--c-line); pointer-events: none; }
+.studio button.week-card-highlight { z-index: 2; outline: 3px solid var(--c-accent, #c9e265); outline-offset: 1px; animation: week-pulse 1.2s ease-in-out 3; }
+@keyframes week-pulse { 50% { outline-offset: 5px; } }
+@media (prefers-reduced-motion: reduce) { .studio button.week-card-highlight { animation: none; } }

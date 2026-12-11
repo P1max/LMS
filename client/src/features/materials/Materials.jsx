@@ -12,8 +12,8 @@ const apiPath = (groupId, courseId) => `${startPath(groupId, courseId)}/lessons`
 export function Materials({ account }) {
   const { data, error, loading } = useResource('/materials/assignments', 0, account.id);
   return <main className="studio-container">
-    <PageBanner title="Материалы групп" />
-    <p>Выберите группу и курс, чтобы продолжить работу над программой.</p>
+    <PageBanner title="Материалы занятий" description="Конспекты, примеры кода и задания, которые вы готовите для своих групп." />
+    <p>Как это работает: откройте курс группы, добавьте занятие и наполните его блоками — текст, пример кода, практическое задание. Пока материал в черновике, студенты его не видят. После «Опубликовать» он появляется у студентов в программе курса, они отмечают его пройденным и задают вопросы в обсуждении группы.</p>
     {loading && <p role="status">Загружаем назначения…</p>}
     {error && <p role="alert">{error}</p>}
     {data?.length === 0 && <p>Назначений пока нет. Их добавляет администратор в разделе «Группы и доступ».</p>}

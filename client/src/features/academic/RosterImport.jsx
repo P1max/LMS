@@ -4,7 +4,7 @@ import { getApiError, saveData } from '../../shared/api.js';
 const labels = {
   ready: 'Можно добавить',
   already: 'Уже в группе',
-  missing: 'Сначала нужен аккаунт',
+  new: 'Будет создан аккаунт',
   staff: 'Другая роль',
 };
 
@@ -16,7 +16,7 @@ export default function RosterImport({ groups, onSaved }) {
   const [busy, setBusy] = useState(false);
   const selectedGroupId = groups.some(({ id }) => String(id) === groupId) ? groupId : '';
   const path = `/academic/groups/${selectedGroupId}/roster`;
-  const ready = review?.filter(({ status }) => status === 'ready').map(({ email }) => email) || [];
+  const ready = review?.filter(({ status }) => status === 'ready' || status === 'new').map(({ name, email }) => `${name} ${email}`.trim()) || [];
 
   function invalidate() {
     setReview(null);
@@ -28,7 +28,7 @@ export default function RosterImport({ groups, onSaved }) {
     setBusy(true);
     invalidate();
     try {
-      const emails = input.trim().split(/\s+/).filter(Boolean);
+      const emails = input.split('\n').map((line) => line.trim()).filter(Boolean);
       setReview(await saveData(path + '/preview', { emails }));
     } catch (error) {
       setFeedback({ error: getApiError(error) });
@@ -41,10 +41,10 @@ export default function RosterImport({ groups, onSaved }) {
     setBusy(true);
     setFeedback(null);
     try {
-      const { added } = await saveData(path, { emails: ready });
+      const { added, created } = await saveData(path, { emails: ready });
       setReview(null);
-      setInput(review.filter(({ status }) => status !== 'ready' && status !== 'already').map(({ email }) => email).join('\n'));
-      setFeedback({ message: `Студентов добавлено: ${added}` });
+      setInput(review.filter(({ status }) => !['ready', 'already', 'new'].includes(status)).map(({ email }) => email).join('\n'));
+      setFeedback({ message: `Добавлено в группу: ${added + created}, из них новых аккаунтов: ${created}. Студенты входят через «Первый вход» по коду на почту.` });
       onSaved();
     } catch (error) {
       setReview(null);
@@ -65,20 +65,20 @@ export default function RosterImport({ groups, onSaved }) {
         <option value="">Выберите группу</option>
         {groups.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
       </select></label>
-      <label>Почта студентов<textarea rows={4} required maxLength={51000} value={input} disabled={busy} onChange={(event) => {
+      <label>Студенты: ФИО и почта<textarea placeholder={'Иванова Анна anna@bsuir.by\nПетров Олег oleg@bsuir.by'} rows={4} required maxLength={51000} value={input} disabled={busy} onChange={(event) => {
         setInput(event.target.value);
         invalidate();
       }} /></label>
-      <p>Вставьте до 200 адресов по одному на строку. Можно использовать список из таблицы.</p>
+      <p>До 200 строк, по одному студенту в строке, можно вставить из таблицы деканата. Аккаунты без пароля создадутся сразу, пароль студент задаст сам при первом входе.</p>
       <button className="studio-outline" disabled={busy || !selectedGroupId}>Проверить список</button>
     </form>
     {feedback?.error && <p className="studio-error" role="alert">{feedback.error}</p>}
     {feedback?.message && <p role="status">{feedback.message}</p>}
     {selectedGroupId && review && <>
-      <ul className="roster-review">{review.map(({ email, status, groupName }) => <li key={email}>
-        <span>{email}</span><strong>{status === 'assigned' ? `Другая группа · ${groupName}` : labels[status]}</strong>
+      <ul className="roster-review">{review.map(({ email, name, status, groupName }) => <li key={email}>
+        <span>{name ? `${name} · ${email}` : email}</span><strong>{status === 'assigned' ? `Другая группа · ${groupName}` : labels[status]}</strong>
       </li>)}</ul>
-      {ready.length > 0 && <button className="studio-primary" disabled={busy} onClick={apply}>Добавить в группу · {ready.length}</button>}
+      {ready.length > 0 && <button className="studio-primary" disabled={busy} onClick={apply}>Создать и добавить · {ready.length}</button>}
     </>}
   </details>;
 }

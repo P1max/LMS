@@ -2,7 +2,7 @@ const { hashPassword, verifyPassword, hasCurrentHash } = require('./passwordHash
 const jwt = require('jsonwebtoken');
 const { User } = require('../../../db/postgres/models');
 const { redisReady } = require('../../services/redis');
-const { normalizedEmail, registrationEmail, sendEmailCode, confirmEmailCode, limitLogin, codeSeconds, resendSeconds } = require('./emailCodes');
+const { normalizedEmail, validatedEmail, sendEmailCode, confirmEmailCode, limitLogin, codeSeconds, resendSeconds } = require('./emailCodes');
 
 function publicUser(user) {
   return {
@@ -15,12 +15,13 @@ function publicUser(user) {
 }
 
 async function requestRegistrationCode(req, res) {
-  await sendEmailCode('registration', registrationEmail(req.body?.email), req.ip);
+  await sendEmailCode('registration', validatedEmail(req.body?.email), req.ip);
   res.status(202).json({ data: { expiresIn: codeSeconds, resendAfter: resendSeconds } });
 }
 
+// Первый вход: студент подтверждает почту кодом и задаёт пароль для аккаунта, который создал деканат.
 async function register(req, res, next) {
-  const email = registrationEmail(req.body?.email);
+  const email = validatedEmail(req.body?.email);
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
   if (password.length < 8 || Buffer.byteLength(password) > 72) {
@@ -29,13 +30,13 @@ async function register(req, res, next) {
 
   try {
     await confirmEmailCode('registration', email, req.body?.code, req.ip);
-    const existingUser = await User.findOne({ where: { email } });
-    if (existingUser) {
-      return res.status(409).json({ error: 'Email already registered' });
+    const user = await User.findOne({ where: { email } });
+    if (!user || user.emailVerifiedAt) {
+      return res.status(409).json({ error: 'Аккаунт уже активирован. Войдите с паролем или восстановите доступ' });
     }
-
     const passwordHash = await hashPassword(email, password);
-    const user = await User.create({ email, passwordHash, role: 'student', emailVerifiedAt: new Date() });
+    const [updated] = await User.update({ passwordHash, emailVerifiedAt: new Date() }, { where: { id: user.id, emailVerifiedAt: null } });
+    if (!updated) return res.status(409).json({ error: 'Аккаунт уже активирован. Войдите с паролем' });
 
     return res.status(201).json({ data: publicUser(user) });
   } catch (error) {

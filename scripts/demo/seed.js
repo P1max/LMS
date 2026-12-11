@@ -47,6 +47,8 @@ async function createAccount({ origin, mailbox, admin, role, email, name, passwo
     if (!secret) throw new Error('В письме нет ссылки приглашения');
     await publicApi('POST', '/auth/accept-teacher-invitation', { secret, password });
   } else {
+    // Аккаунт студента создаёт деканат, студент активирует его кодом из письма.
+    await admin('POST', '/academic/users', { email, displayName: name });
     await publicApi('POST', '/auth/registration-code', { email });
     const [, code] = (await mailBody(mailbox, email)).match(/Код подтверждения: (\d{6})/) || [];
     if (!code) throw new Error('В письме нет кода регистрации');
@@ -62,7 +64,7 @@ async function prepareWorkbooks(admin, directory, { group, course, day, room, ro
   const template = await admin('GET', '/journal/excel/template');
   for (const [file, time, expected] of [
     ['расписание-с-конфликтом.xlsx', '09:20', 'conflict'],
-    ['расписание-исправлено.xlsx', '15:00', 'ready'],
+    ['расписание-исправлено.xlsx', '15:30', 'ready'],
   ]) {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(template);
@@ -102,6 +104,36 @@ const extraCourses = [
   ['eng', 'Английский язык', 'Профессиональный английский для IT-специалистов.', 'Елена Петрова'],
   ['math', 'Высшая математика', 'Пределы, производные, интегралы и ряды.', 'Павел Сидоров'],
 ];
+const demoMaterials = {
+  db: [
+    ['Реляционная модель', [
+      ['text', 'Таблица — это отношение: набор строк с одинаковыми столбцами. Первичный ключ однозначно определяет строку, внешний ключ ссылается на строку другой таблицы.'],
+      ['code', 'CREATE TABLE groups (id serial PRIMARY KEY, name text UNIQUE NOT NULL);\nCREATE TABLE students (\n  id serial PRIMARY KEY,\n  name text NOT NULL,\n  group_id int REFERENCES groups(id)\n);'],
+      ['practice', 'Спроектируйте таблицы «Аудитория» и «Корпус» для нашего вуза. Какие поля станут ключами?'],
+    ]],
+    ['Нормализация', [
+      ['text', '1НФ — атомарные значения. 2НФ — нет зависимостей от части составного ключа. 3НФ — нет транзитивных зависимостей: неключевые поля зависят только от ключа.'],
+      ['code', '-- Было: orders(id, customer_name, customer_phone, total)\n-- Стало:\ncustomers(id, name, phone)\norders(id, customer_id REFERENCES customers, total)'],
+      ['practice', 'Приведите к 3НФ таблицу «Ведомость(студент, группа, староста_группы, предмет, оценка)».'],
+    ]],
+    ['Индексы и планы запросов', [
+      ['text', 'Индекс ускоряет поиск, но замедляет запись. EXPLAIN ANALYZE показывает реальный план: Seq Scan — полный перебор, Index Scan — поиск по индексу.'],
+      ['code', 'CREATE INDEX ON class_records (student_id);\nEXPLAIN ANALYZE SELECT * FROM class_records WHERE student_id = 42;'],
+      ['practice', 'Найдите в своём проекте самый частый запрос и проверьте, использует ли он индекс.'],
+    ]],
+  ],
+  algo: [
+    ['Оценка сложности', [
+      ['text', 'O-нотация описывает рост времени работы с ростом входа. Двойной вложенный цикл по n элементам — O(n²), бинарный поиск — O(log n).'],
+      ['practice', 'Оцените сложность поиска дубликатов в массиве двумя способами: вложенными циклами и через Set.'],
+    ]],
+    ['Сортировки', [
+      ['text', 'Сортировка слиянием всегда O(n log n) и устойчива. Быстрая сортировка в среднем быстрее, но в худшем случае O(n²).'],
+      ['code', 'function mergeSort(a) {\n  if (a.length < 2) return a;\n  const mid = a.length >> 1;\n  return merge(mergeSort(a.slice(0, mid)), mergeSort(a.slice(mid)));\n}'],
+      ['practice', 'Реализуйте merge и проверьте сортировку на массиве из 100 000 случайных чисел.'],
+    ]],
+  ],
+};
 const topics = {
   web: ['Flexbox на практике', 'Адаптивная вёрстка', 'Формы и валидация', 'Доступность интерфейса'],
   db: ['Реляционная модель', 'Нормализация', 'JOIN и подзапросы', 'Индексы и планы запросов'],
@@ -112,13 +144,13 @@ const topics = {
 // [день недели, время, курс, аудитория, тип]
 // Последний элемент — учебные недели четырёхнедельного цикла, в которые идёт пара (по умолчанию каждую неделю).
 const timetable = {
-  'ИС-21': [[1, '10:35', 'db', '101', 'Лекция'], [1, '12:25', 'eng', '205', 'Практика', [1, 3]], [2, '10:35', 'algo', '210', 'Лекция'],
-    [2, '12:25', 'algo', '210', 'Лабораторная', [2, 4]], [3, '12:25', 'db', '210', 'Лабораторная', [1, 2]],
-    [4, '14:00', 'eng', '205', 'Практика'], [5, '10:35', 'web', '302', 'Практика']],
-  'ИС-22': [[1, '09:00', 'math', '101', 'Лекция'], [1, '10:35', 'web', '417', 'Практика'], [2, '09:00', 'db', '101', 'Лекция'],
-    [3, '10:35', 'math', '101', 'Практика', [2, 4]], [4, '12:25', 'web', '417', 'Лабораторная'], [5, '09:00', 'db', '210', 'Лабораторная', [1, 3]]],
-  'ПИ-21': [[1, '12:25', 'algo', '210', 'Лекция'], [2, '12:25', 'eng', '205', 'Практика', [1, 3]], [3, '09:00', 'math', '101', 'Лекция'],
-    [4, '10:35', 'algo', '210', 'Лабораторная', [3]], [5, '12:25', 'eng', '205', 'Практика']],
+  'ИС-21': [[1, '10:05', 'db', '101', 'Лекция'], [1, '12:00', 'eng', '205', 'Практика', [1, 3]], [2, '10:05', 'algo', '210', 'Лекция'],
+    [2, '12:00', 'algo', '210', 'Лабораторная', [2, 4]], [3, '12:00', 'db', '210', 'Лабораторная', [1, 2]],
+    [4, '13:35', 'eng', '205', 'Практика'], [5, '10:05', 'web', '302', 'Практика']],
+  'ИС-22': [[1, '08:30', 'math', '101', 'Лекция'], [1, '10:05', 'web', '417', 'Практика'], [2, '08:30', 'db', '101', 'Лекция'],
+    [3, '10:05', 'math', '101', 'Практика', [2, 4]], [4, '12:00', 'web', '417', 'Лабораторная'], [5, '08:30', 'db', '210', 'Лабораторная', [1, 3]]],
+  'ПИ-21': [[1, '12:00', 'algo', '210', 'Лекция'], [2, '12:00', 'eng', '205', 'Практика', [1, 3]], [3, '08:30', 'math', '101', 'Лекция'],
+    [4, '10:05', 'algo', '210', 'Лабораторная', [3]], [5, '12:00', 'eng', '205', 'Практика']],
 };
 
 async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend }) {
@@ -161,14 +193,14 @@ async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend 
   const yesterday = today.minus({ days: 1 }).toISODate();
   const twoDaysAgo = today.minus({ days: 2 }).toISODate();
   const addMeeting = (title, startsAt, roomId = room.id, subgroup = null) => admin('POST', '/journal/meetings', {
-    groupId: group.id, courseId: course.id, title, startsAt, roomId, subgroup, durationMinutes: 80,
+    groupId: group.id, courseId: course.id, title, startsAt, roomId, subgroup, durationMinutes: 85,
   });
 
-  const graded = await addMeeting('Практика по CSS', `${twoDaysAgo}T09:00`);
-  const missed = await addMeeting('Разбор домашних заданий', `${yesterday}T09:00`);
-  const upcoming = await addMeeting('Вёрстка: сетки', `${day}T09:00`);
-  await addMeeting('Лабораторная по сеткам', `${day}T11:00`, room.id, 1);
-  await addMeeting('Лабораторная по сеткам', `${day}T12:30`, otherRoom.id, 2);
+  const graded = await addMeeting('Практика по CSS', `${twoDaysAgo}T08:30`);
+  const missed = await addMeeting('Разбор домашних заданий', `${yesterday}T08:30`);
+  const upcoming = await addMeeting('Вёрстка: сетки', `${day}T08:30`);
+  await addMeeting('Лабораторная по сеткам', `${day}T10:05`, room.id, 1);
+  await addMeeting('Лабораторная по сеткам', `${day}T12:00`, otherRoom.id, 2);
 
   await teacher.request('PUT', `/journal/meetings/${graded.id}/records/${student.id}`, { attendance: 'present', grade: 9 });
   await leader.request('PUT', `/journal/meetings/${missed.id}/records/${student.id}`, { attendance: 'absent' });
@@ -229,7 +261,7 @@ async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend 
         try {
           meeting = await admin('POST', '/journal/meetings', {
             groupId: groups[groupName].id, courseId: courses[key].id, title, startsAt: `${date.toISODate()}T${time}`,
-            roomId: rooms[roomKey].id, subgroup: null, durationMinutes: 80,
+            roomId: rooms[roomKey].id, subgroup: null, durationMinutes: 85,
           });
           created += 1;
         } catch { continue; } // пересечение с занятиями сценария защиты — просто пропускаем
@@ -252,18 +284,72 @@ async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend 
   const nextWeek = monday.plus({ weeks: 1 });
   const ivanov = teacherApis[ids.get('ivanov@semester.test')];
   const booked = await teacher.request('POST', '/journal/requests', {
-    groupId: group.id, courseId: course.id, title: 'Консультация по курсовым проектам', startsAt: `${nextWeek.plus({ days: 2 }).toISODate()}T15:35`,
-    durationMinutes: 80, roomId: otherRoom.id, comment: 'Студенты просили разобрать вопросы перед защитой',
+    groupId: group.id, courseId: course.id, title: 'Консультация по курсовым проектам', startsAt: `${nextWeek.plus({ days: 2 }).toISODate()}T15:30`,
+    durationMinutes: 85, roomId: otherRoom.id, comment: 'Студенты просили разобрать вопросы перед защитой',
   }).catch(() => null);
   const extra = await ivanov('POST', '/journal/requests', {
     groupId: groups['ИС-22'].id, courseId: courses.db.id, title: 'Дополнительная лабораторная по SQL',
-    startsAt: `${nextWeek.plus({ days: 3 }).toISODate()}T15:35`, durationMinutes: 80, roomId: rooms[210].id, comment: '',
+    startsAt: `${nextWeek.plus({ days: 3 }).toISODate()}T15:30`, durationMinutes: 85, roomId: rooms[210].id, comment: '',
   }).catch(() => null);
   const cancelled = await ivanov('POST', '/journal/requests', {
     groupId: groups['ПИ-21'].id, courseId: courses.algo.id, title: 'Отработка пропущенной лекции',
-    startsAt: `${nextWeek.plus({ days: 4 }).toISODate()}T15:35`, durationMinutes: 80, roomId: rooms[101].id, comment: '',
+    startsAt: `${nextWeek.plus({ days: 4 }).toISODate()}T15:30`, durationMinutes: 85, roomId: rooms[101].id, comment: '',
   }).catch(() => null);
   if (cancelled) await ivanov('DELETE', `/journal/requests/${cancelled.id}`).catch(() => null);
+
+  // Материалы занятий: преподаватель пишет конспект, пример и задание для своей группы и публикует их.
+  console.log('Материалы, прогресс студентов и обсуждения…');
+  const materialsFor = async (teacherApi, groupId, courseId, lessons) => {
+    const base = `/materials/groups/${groupId}/courses/${courseId}/lessons`;
+    for (const [title, blocks] of lessons) {
+      const { id } = await teacherApi('POST', base, {});
+      const draft = await teacherApi('PUT', `${base}/${id}/draft`, { title, blocks: blocks.map(([kind, text]) => ({ kind, text })), revision: 0 });
+      await teacherApi('PUT', `${base}/${id}/publication`, { revision: draft.revision });
+    }
+  };
+  await materialsFor(ivanov, group.id, courses.db.id, demoMaterials.db);
+  await materialsFor(ivanov, groups['ИС-22'].id, courses.db.id, demoMaterials.db.slice(0, 2));
+  await materialsFor(ivanov, groups['ПИ-21'].id, courses.algo.id, demoMaterials.algo);
+
+  // Студенты ИС-21 записываются на курсы и проходят часть занятий — из этого строится аналитика преподавателя.
+  const studentApis = { [student.id]: student.request, [leader.id]: leader.request, [secondStudent.id]: secondStudent.request };
+  for (const index of [1, 2, 3, 4, 5, 6]) {
+    const session = await api(origin)('POST', '/auth/login', { email: `is21-${index}@semester.test`, password: crowdPassword });
+    studentApis[session.user.id] = api(origin, session.token);
+  }
+  const webLessons = await teacher.request('GET', `/discussions/groups/${group.id}/courses/${course.id}/lessons`);
+  const dbLessons = await ivanov('GET', `/discussions/groups/${group.id}/courses/${courses.db.id}/lessons`);
+  const ivs21 = Object.values(studentApis);
+  for (const [position, request] of ivs21.entries()) {
+    await request('PUT', `/learning/courses/${course.id}/enrollment`).catch(() => null);
+    await request('PUT', `/learning/courses/${courses.db.id}/enrollment`).catch(() => null);
+    // Первое занятие прошли почти все, второе — половина, третье — единицы.
+    for (const [lessonIndex, share] of [[0, 0.9], [1, 0.5], [2, 0.2]]) {
+      if (position / ivs21.length >= share) continue;
+      if (webLessons[lessonIndex]) await request('PUT', `/learning/courses/${course.id}/lessons/${webLessons[lessonIndex].id}/completion`).catch(() => null);
+      if (dbLessons[lessonIndex]) await request('PUT', `/learning/courses/${courses.db.id}/lessons/${dbLessons[lessonIndex].id}/completion`).catch(() => null);
+    }
+  }
+  const lesson = (list, index) => list[index]?.id ?? null;
+  await backend('discussions', [
+    ...[
+      ['teacher', null, 'Добрый день! Здесь задаём вопросы по курсу. Отвечаю в течение дня, срочное — в личные сообщения.', 4300],
+      ['student', lesson(webLessons, 1), 'Почему после setState console.log в том же обработчике показывает старое значение?', 2900],
+      ['is21-2', lesson(webLessons, 1), 'У меня то же самое, и ещё компонент рендерится дважды. Это ошибка?', 2880],
+      ['teacher', null, 'Новое состояние появится на следующем рендере, а двойной рендер — это StrictMode, он бывает только в режиме разработки.', 2700],
+      ['leader', null, 'Напоминаю: лабораторную по сеткам сдаём до пятницы, список очереди скину в личку.', 1400],
+      ['is21-4', lesson(webLessons, 2), 'Чем Socket.IO отличается от обычного WebSocket? В лабораторной можно взять чистый WebSocket?', 600],
+      ['subgroup2', lesson(webLessons, 2), 'А как сервер понимает, в какую комнату отправить сообщение?', 560],
+      ['teacher', null, 'Socket.IO добавляет поверх WebSocket переподключение и комнаты. Комната — это группа и курс, сервер добавляет туда сокет после проверки доступа. Чистый WebSocket тоже можно.', 400],
+    ].map(([login, lessonId, text, minutesAgo]) => ({ groupId: group.id, courseId: course.id, lessonId, from: `${login}@semester.test`, text, minutesAgo })),
+    ...[
+      ['ivanov', null, 'Коллеги, по курсу баз данных выложил конспекты первых трёх занятий в программе курса.', 5000],
+      ['is21-1', lesson(dbLessons, 1), 'В примере нормализации таблица заказов уже в 3НФ или нужно ещё разбивать?', 1900],
+      ['is21-3', lesson(dbLessons, 1), 'Тоже не понял про транзитивные зависимости, можно ещё пример?', 1850],
+      ['ivanov', null, 'Таблица в 3НФ. Транзитивные зависимости разберём на лекции в понедельник, будет отдельный слайд.', 1700],
+      ['student', lesson(dbLessons, 2), 'EXPLAIN показывает Seq Scan, хотя индекс создан. Это из-за маленькой таблицы?', 300],
+    ].map(([login, lessonId, text, minutesAgo]) => ({ groupId: group.id, courseId: courses.db.id, lessonId, from: `${login}@semester.test`, text, minutesAgo })),
+  ]);
 
   await backend('messages', [
     { from: 'student@semester.test', to: 'teacher@semester.test', text: 'Мария Сергеевна, здравствуйте! Можно сдать лабораторную по сеткам в четверг?', minutesAgo: 300 },
@@ -301,8 +387,8 @@ async function seedDemo({ directory, origin, mailbox, adminLogin, zone, backend 
     term ? 'Семестр «Осенний семестр 2026» создан: в «Планировании семестра» можно загрузить праздники Беларуси из Nager.Date.' : '',
     '',
     'Откройте каждую роль в отдельном профиле браузера.',
-    'Файлы Excel находятся рядом. Конфликтный файл пересекается с парой «Вёрстка: сетки» в 09:00. Исправленный добавляет занятие в 15:00.',
-    'В журнале «Вёрстка: сетки» можно поставить Н и оценку. Для проверки письма старосте перенесите эту пару с 09:00 на 09:30.',
+    'Файлы Excel находятся рядом. Конфликтный файл пересекается с парой «Вёрстка: сетки» в 08:30. Исправленный добавляет занятие в 15:30.',
+    'В журнале «Вёрстка: сетки» можно поставить Н и оценку. Для проверки письма старосте перенесите эту пару с 08:30 на 13:35.',
     '',
   ].join('\n');
 }
