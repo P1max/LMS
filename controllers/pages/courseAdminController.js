@@ -70,24 +70,32 @@ function renderEditor(req, res, course, { form = course, editState, status = 200
 function renderConflict(req, res, course, baseline, draft) {
   const current = pickFields(course);
   const merged = { ...current };
-  const conflicts = [];
-  const preserved = [];
+  const changes = [];
+  const choices = {};
 
   for (const [field, name] of Object.entries(fields)) {
-    if (draft[field] === baseline[field] || draft[field] === current[field]) continue;
-    if (current[field] === baseline[field]) {
+    const changedInDatabase = current[field] !== baseline[field];
+    const changedByEditor = draft[field] !== baseline[field];
+    if (!changedInDatabase && !changedByEditor) continue;
+
+    const conflict = changedInDatabase && changedByEditor && current[field] !== draft[field];
+    if (conflict) {
+      choices[field] = draft[field];
+    } else if (changedByEditor) {
       merged[field] = draft[field];
-      preserved.push(name);
-    } else {
-      conflicts.push({ field, name, current: current[field], draft: draft[field] });
     }
+
+    changes.push({
+      field, name, before: baseline[field], current: current[field], draft: draft[field],
+      changedInDatabase, changedByEditor, conflict,
+    });
   }
 
   return res.status(409).render('course-edit-conflict', {
-    title: 'Проверьте изменения', user: req.user, course, conflicts, preserved,
+    title: 'Сравнение правок', user: req.user, course, changes,
+    hasConflicts: Object.keys(choices).length > 0,
     editState: signEditState(req, course.id, 'resolve', {
-      revision: courseModel.revisionOf(course), baseline: current, merged,
-      choices: Object.fromEntries(conflicts.map(({ field, draft: value }) => [field, value])),
+      revision: courseModel.revisionOf(course), baseline: current, merged, choices,
     }),
   });
 }
