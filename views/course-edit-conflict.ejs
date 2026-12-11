@@ -1,0 +1,59 @@
+<%- include('partials/header', { title, user }) %>
+
+<a class="back-link" href="/item/<%= course.id %>">← Вернуться к курсу</a>
+<section class="form-card conflict-card" aria-labelledby="conflict-title">
+  <p class="eyebrow"><%= course.title %></p>
+  <h1 id="conflict-title"><%= title %></h1>
+  <% if (hasConflicts) { %>
+    <p>Курс изменился, пока форма была открыта. Для каждого конфликта выберите, какое значение сохранить.</p>
+  <% } else if (changes.length) { %>
+    <p>Курс изменился, пока форма была открыта. Посмотрите, какие правки войдут в итоговую версию.</p>
+  <% } else { %>
+    <p>Курс обновился. Значения полей этой формы совпадают с данными курса.</p>
+  <% } %>
+
+  <form method="post" action="/item/<%= course.id %>/resolve">
+    <input type="hidden" name="editState" value="<%= editState %>" />
+    <% const statusNames = { draft: 'Черновик', published: 'Опубликован', archived: 'Архив' }; %>
+    <% for (const change of changes) { %>
+      <fieldset class="conflict-field">
+        <legend><%= change.name %></legend>
+        <% if (change.conflict) { %>
+          <p class="diff-summary diff-warning">Конфликт: разные правки одного поля</p>
+        <% } else { %>
+          <p class="diff-summary">
+            <%= change.changedInDatabase && change.changedByEditor
+              ? 'Одинаковая правка в обеих версиях'
+              : change.changedInDatabase ? 'Сохранится значение из базы' : 'Сохранится ваша правка' %>
+          </p>
+        <% } %>
+        <div class="conflict-options">
+          <% const columns = [
+            { key: 'before', title: 'До редактирования', changed: false },
+            { key: 'current', title: 'Сейчас в базе', changed: change.changedInDatabase, action: 'Оставить из базы' },
+            { key: 'draft', title: 'В моей форме', changed: change.changedByEditor, action: 'Применить моё' },
+          ]; %>
+          <% for (const { key, title: columnTitle, changed, action } of columns) { %>
+            <% const value = change.field === 'status' ? (statusNames[change[key]] ?? change[key]) : change[key]; %>
+            <div class="diff-version<%= changed ? ' diff-changed' : '' %>">
+              <strong><%= columnTitle %></strong>
+              <span class="conflict-value"><%= value %></span>
+              <% if (change.conflict && action) { %>
+                <label class="diff-choice">
+                  <input type="radio" name="<%= change.field %>" value="<%= key %>" required />
+                  <%= action %>
+                </label>
+              <% } %>
+            </div>
+          <% } %>
+        </div>
+      </fieldset>
+    <% } %>
+    <div class="course-actions">
+      <button class="button button-primary" type="submit">Сохранить изменения</button>
+      <a class="button" href="/item/<%= course.id %>">Отменить мои правки</a>
+    </div>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

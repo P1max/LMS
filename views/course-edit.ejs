@@ -1,0 +1,21 @@
+<%- include('partials/header', { title, user }) %>
+
+<a class="back-link" href="/item/<%= course.id %>">← Вернуться к курсу</a>
+<section class="form-card">
+  <h1><%= title %></h1>
+
+  <% if (error) { %>
+    <div class="alert" role="alert"><%= error %></div>
+  <% } %>
+
+  <form method="post" action="/item/<%= course.id %>/edit" class="course-form">
+    <input type="hidden" name="editState" value="<%= editState %>" />
+    <%- include('partials/course-fields', { form, formConstraints }) %>
+    <div class="course-actions">
+      <button class="button button-primary" type="submit">Сохранить изменения</button>
+      <a class="button" href="/item/<%= course.id %>/edit">Сбросить правки</a>
+    </div>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

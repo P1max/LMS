@@ -1,5 +1,6 @@
 @baseUrl = http://localhost:3000
 @token = paste-token-here
+# Для PUT, PATCH и DELETE курсов подставьте токен администратора.
 # После POST подставьте data.id из ответа для нужного ресурса.
 @createdCourseId = replace-with-created-id
 @createdStudentId = replace-with-created-id

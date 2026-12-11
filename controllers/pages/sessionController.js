@@ -1,7 +1,7 @@
 'use strict';
 
-const { readCredentials, verifyCredentials } = require('../services/accountService');
-const { beginSession, endSession, readSession } = require('../services/sessionService');
+const { readCredentials, verifyCredentials } = require('../../services/auth/accountService');
+const { beginSession, endSession, readSession } = require('../../services/auth/sessionService');
 
 function safeReturnTo(value) {
   if (typeof value !== 'string' || !value.startsWith('/')) {

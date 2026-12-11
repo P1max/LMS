@@ -1,7 +1,7 @@
 const express = require('express');
-const { register, login } = require('../controllers/authController');
+const { register, login } = require('../controllers/api/authController');
 
-const { getSession, createSession, deleteSession } = require('../controllers/sessionController');
+const { getSession, createSession, deleteSession } = require('../controllers/pages/sessionController');
 const { isSameOrigin } = require('../middleware/sameOrigin');
 
 const router = express.Router();

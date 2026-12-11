@@ -8,4 +8,6 @@ coverage/
 !.env.example
 logs/*.log
 
-client/dist/
+/docs/
+/client/dist/
+/test-results/
