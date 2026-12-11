@@ -6,6 +6,10 @@ services:
       DATABASE_URL: ${HOSTED_DATABASE_URL:?Укажите внешний адрес PostgreSQL}
       DATABASE_SSL: "true"
       MONGO_URI: ${HOSTED_MONGO_URI:?Укажите адрес MongoDB Atlas}
+    # Миграции и подключение к удалённым базам идут дольше локальных.
+    healthcheck:
+      start_period: 120s
+      retries: 30
     depends_on: !override
       redis:
         condition: service_healthy
