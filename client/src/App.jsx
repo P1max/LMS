@@ -13,6 +13,7 @@ import {
 import { useLearningDispatch, useLearningState } from './state/LearningContext.jsx';
 import { usePreferences } from './state/PreferencesContext.jsx';
 import RegisterPage from './RegisterPage.jsx';
+import CourseEditPage from './CourseEditPage.jsx';
 import { loadCourse, loadCourses, useCatalogRequest, useSession } from './lms.js';
 
 const courseStatuses = {
@@ -29,7 +30,7 @@ function App() {
       <Route element={<MainLayout userName={session.user?.email ?? 'Гость'} />}>
         <Route index element={<HomePage />} />
         <Route path="catalog" element={<CatalogPage />} />
-        <Route path="catalog/:id" element={<CoursePage />} />
+        <Route path="catalog/:id" element={<CoursePage isAdmin={session.user?.role === 'admin'} />} />
         <Route path="favorites" element={<FavoritesPage />} />
         <Route path="prop-drilling" element={<PropDrillingPage />} />
         <Route path="about" element={<AboutPage />} />
@@ -37,6 +38,9 @@ function App() {
         <Route path="register" element={<RegisterPage session={session} />} />
         <Route element={<RequireAuth session={session} />}>
           <Route path="dashboard" element={<DashboardPage session={session} />} />
+        </Route>
+        <Route element={<RequireAuth session={session} role="admin" />}>
+          <Route path="catalog/:id/edit" element={<CourseEditPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
@@ -154,12 +158,12 @@ function CourseCard({ course }) {
   );
 }
 
-function CoursePage() {
+function CoursePage({ isAdmin }) {
   const { id } = useParams();
-  return <CourseDetails key={id} id={id} />;
+  return <CourseDetails key={id} id={id} isAdmin={isAdmin} />;
 }
 
-function CourseDetails({ id }) {
+function CourseDetails({ id, isAdmin }) {
   const { data: course, error } = useCatalogRequest(loadCourse, id);
   const { t } = usePreferences();
   if (error?.status === 404 || error?.status === 400) {
@@ -185,6 +189,7 @@ function CourseDetails({ id }) {
         <div><span>Продолжительность</span><strong>{course.durationHours} часов</strong></div>
         <div><span>Статус</span><strong>{courseStatuses[course.status] ?? course.status}</strong></div>
       </div>
+      {isAdmin && <Link className="button secondary-button detail-edit" to={`/catalog/${course.id}/edit`}>{t('editCourse')}</Link>}
       <CourseFavoriteButton courseId={course.id} />
       <CourseProgress courseId={course.id} t={t} />
     </article>
@@ -277,12 +282,14 @@ function LoadMessage({ error }) {
   );
 }
 
-function RequireAuth({ session }) {
+function RequireAuth({ session, role }) {
   const location = useLocation();
   if (session.loading || session.error) return <LoadMessage error={session.error} />;
   if (!session.user) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
+  // Маршрут только для роли: остальным пользователям показываем 404, а не форму.
+  if (role && session.user.role !== role) return <NotFoundPage />;
   return <Outlet />;
 }
 

@@ -111,7 +111,11 @@ h2 { margin-bottom: 12px; font-size: 21px; letter-spacing: -.025em; line-height:
 .course-card, .detail-panel, .content-panel { overflow-wrap: anywhere; }
 .login-form { display: grid; justify-items: start; gap: 16px; }
 .login-form label { display: grid; gap: 6px; width: 100%; font-weight: 650; }
-.login-form input { width: 100%; padding: 12px; border: 1px solid #d9e2ef; border-radius: 9px; font: inherit; }
+.login-form input, .login-form select { width: 100%; padding: 12px; border: 1px solid #d9e2ef; border-radius: 9px; font: inherit; }
 .login-form p[role="alert"], .content-panel p[role="alert"] { margin: 0; color: #a72739; }
 .button:disabled { opacity: .65; cursor: wait; }
 .dashboard-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.detail-edit { margin: 22px 12px 0 0; }
+.danger-button { background: #b42335; }
+.danger-button:hover { background: #961c2c; }
+.field-conflict { color: #a56a00; font-weight: 600; }
