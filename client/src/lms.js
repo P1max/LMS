@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 
+// Сообщения об ошибках — ключи словаря PreferencesContext, их переводит интерфейс через t().
 async function request(path, options) {
   let response;
   try {
     response = await fetch(path, options);
   } catch (error) {
     if (error.name === 'AbortError') throw error;
-    throw new Error('Не удалось связаться с сервером. Проверьте, что он запущен.');
+    throw new Error('errorNetwork');
   }
 
   if (!response.ok) {
     const message = response.status === 503
-      ? 'Хранилище данных временно недоступно.'
-      : 'Не удалось получить ответ от сервера.';
+      ? 'errorUnavailable'
+      : 'errorServer';
     const body = await response.json().catch(() => null);
     throw Object.assign(new Error(message), { status: response.status, details: body?.error });
   }
@@ -86,8 +87,8 @@ export function useSession() {
       });
       setSession({ ...anonymous, user });
     } catch (error) {
-      if (error.status === 401) throw new Error('Неверная почта или пароль.');
-      if (error.status === 400) throw new Error('Проверьте почту и пароль.');
+      if (error.status === 401) throw new Error('errorCredentials');
+      if (error.status === 400) throw new Error('errorLoginFields');
       throw error;
     }
   }
@@ -101,7 +102,7 @@ export function useSession() {
       });
       setSession({ ...anonymous, user });
     } catch (error) {
-      if (error.status === 400) throw new Error('Не удалось зарегистрироваться. Проверьте введённые данные');
+      if (error.status === 400) throw new Error('errorRegister');
       throw error;
     }
   }

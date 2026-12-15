@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
+import { usePreferences } from './state/PreferencesContext.jsx';
 
 export default function RegisterPage({ session }) {
   const { state } = useLocation();
+  const { t } = usePreferences();
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
 
@@ -18,15 +20,15 @@ export default function RegisterPage({ session }) {
     const form = event.currentTarget;
     const credentials = Object.fromEntries(new FormData(form));
     if (!credentials.password) {
-      setError('Введите пароль');
+      setError(t('enterPassword'));
       return;
     }
     if (!form.elements.email.validity.valid) {
-      setError('Введите корректную электронную почту');
+      setError(t('enterValidEmail'));
       return;
     }
     if (credentials.password !== credentials.passwordConfirmation) {
-      setError('Пароли не совпадают');
+      setError(t('passwordsDiffer'));
       return;
     }
 
@@ -35,7 +37,7 @@ export default function RegisterPage({ session }) {
     try {
       await session.signUp(credentials);
     } catch (failure) {
-      setError(failure.message);
+      setError(t(failure.message));
     } finally {
       setPending(false);
     }
@@ -43,26 +45,26 @@ export default function RegisterPage({ session }) {
 
   return (
     <section className="panel login-panel">
-      <h1>Регистрация</h1>
+      <h1>{t('registration')}</h1>
       <form className="login-form" onSubmit={handleSubmit} noValidate>
         <label>
-          Электронная почта
+          {t('email')}
           <input name="email" type="email" maxLength={254} autoComplete="username" required />
         </label>
         <label>
-          Пароль
+          {t('password')}
           <input name="password" type="password" maxLength={72} autoComplete="new-password" required />
         </label>
         <label>
-          Повторите пароль
+          {t('repeatPassword')}
           <input name="passwordConfirmation" type="password" maxLength={72} autoComplete="new-password" required />
         </label>
         {error && <p role="alert">{error}</p>}
         <button className="button" type="submit" disabled={pending || session.loading}>
-          {pending ? 'Создаём аккаунт…' : 'Создать аккаунт'}
+          {pending ? t('creatingAccount') : t('createAccount')}
         </button>
       </form>
-      <p>Уже есть аккаунт? <Link className="text-link" to="/login" state={{ from: state?.from }}>Войти</Link></p>
+      <p>{t('haveAccount')} <Link className="text-link" to="/login" state={{ from: state?.from }}>{t('signInAction')}</Link></p>
     </section>
   );
 }

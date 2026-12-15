@@ -13,7 +13,7 @@ export default function CourseEditPage() {
   if (error) {
     return (
       <section className="panel message-panel">
-        <p role="alert">{error.status === 404 || error.status === 400 ? t('courseNotFound') : error.message}</p>
+        <p role="alert">{error.status === 404 || error.status === 400 ? t('courseNotFound') : t(error.message)}</p>
         <Link className="button" to="/catalog">{t('backToCatalog')}</Link>
       </section>
     );
@@ -50,7 +50,7 @@ function CourseForm({ course }) {
     else if (failure.status === 400) setError(`${t('checkFields')} ${failure.details ?? ''}`);
     else if (failure.status === 409) setError(t('courseHasLessons'));
     else if (failure.status === 401 || failure.status === 403) setError(t('sessionExpired'));
-    else setError(failure.message);
+    else setError(t(failure.message));
   }
 
   async function handleSubmit(event) {
