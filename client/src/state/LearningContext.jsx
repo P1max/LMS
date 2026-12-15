@@ -1,35 +1,31 @@
-import React, { createContext, useContext, useEffect, useReducer } from 'react';
+import React, { createContext, useContext, useCallback, useReducer } from 'react';
+
+import { useEncryptedState } from './useEncryptedState.js';
 
 const STORAGE_KEY = 'lms-learning-state';
 const LearningStateContext = createContext(null);
 const LearningDispatchContext = createContext(null);
 const emptyState = { favorites: [], progress: {} };
 
-function readInitialState() {
-  if (typeof localStorage === 'undefined') return emptyState;
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (!saved || typeof saved !== 'object') return emptyState;
-    const favorites = Array.isArray(saved.favorites)
-      ? [...new Set(saved.favorites.filter(Number.isSafeInteger))]
-      : [];
-    const progress = {};
-    if (saved.progress && typeof saved.progress === 'object') {
-      for (const [id, value] of Object.entries(saved.progress)) {
-        const number = Number(value);
-        if (/^[1-9]\d*$/.test(id) && Number.isFinite(number)) {
-          progress[id] = Math.min(100, Math.max(0, Math.round(number)));
-        }
+function normalizeLearningState(saved) {
+  const favorites = Array.isArray(saved?.favorites)
+    ? [...new Set(saved.favorites.filter((id) => Number.isSafeInteger(id) && id > 0))]
+    : [];
+  const progress = {};
+  if (saved?.progress && typeof saved.progress === 'object') {
+    for (const [id, value] of Object.entries(saved.progress)) {
+      if (/^[1-9]\d*$/.test(id) && typeof value === 'number' && Number.isFinite(value)) {
+        progress[id] = Math.min(100, Math.max(0, Math.round(value)));
       }
     }
-    return { favorites, progress };
-  } catch (_error) {
-    return emptyState;
   }
+  return { favorites, progress };
 }
 
 export function learningReducer(state, action) {
   switch (action.type) {
+    case 'RESTORE':
+      return normalizeLearningState(action.state);
     case 'TOGGLE_FAVORITE': {
       const exists = state.favorites.includes(action.courseId);
       return {
@@ -49,14 +45,10 @@ export function learningReducer(state, action) {
 }
 
 export function LearningProvider({ children }) {
-  const [state, dispatch] = useReducer(learningReducer, undefined, readInitialState);
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (_error) {
-      // Browser storage can be unavailable; in-memory state still works.
-    }
-  }, [state]);
+  const [state, dispatch] = useReducer(learningReducer, emptyState);
+  const restore = useCallback((saved) => dispatch({ type: 'RESTORE', state: saved }), []);
+  const ready = useEncryptedState(STORAGE_KEY, state, restore, true);
+  if (!ready) return <p role="status">Загрузка состояния…</p>;
 
   return (
     <LearningStateContext.Provider value={state}>

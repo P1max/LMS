@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+
+import { useEncryptedState } from './useEncryptedState.js';
 
 const PreferencesContext = createContext(null);
 
@@ -24,6 +26,12 @@ const messages = {
 export function PreferencesProvider({ children }) {
   const [theme, setTheme] = useState('light');
   const [language, setLanguage] = useState('ru');
+  const savedPreferences = useMemo(() => ({ theme, language }), [theme, language]);
+  const restore = useCallback((saved) => {
+    setTheme(saved?.theme === 'dark' ? 'dark' : 'light');
+    setLanguage(saved?.language === 'en' ? 'en' : 'ru');
+  }, []);
+  const ready = useEncryptedState('lms-preferences', savedPreferences, restore);
   const value = useMemo(() => ({
     theme,
     language,
@@ -32,6 +40,7 @@ export function PreferencesProvider({ children }) {
     t: (key) => messages[language][key] || key,
   }), [language, theme]);
 
+  if (!ready) return <p role="status">Загрузка настроек…</p>;
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }
 
