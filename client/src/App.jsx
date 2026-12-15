@@ -10,7 +10,7 @@ import {
   useNavigate,
   useParams,
 } from 'react-router-dom';
-import { useLearningDispatch, useLearningState } from './state/LearningContext.jsx';
+import { LearningProvider, useLearningDispatch, useLearningState } from './state/LearningContext.jsx';
 import { usePreferences } from './state/PreferencesContext.jsx';
 import RegisterPage from './RegisterPage.jsx';
 import CourseEditPage from './CourseEditPage.jsx';
@@ -24,14 +24,16 @@ const courseStatuses = {
 
 function App() {
   const session = useSession();
+  const studentId = session.user?.role === 'student' ? session.user.id : null;
 
   return (
+    // key пересоздаёт провайдер при смене пользователя, чтобы не перенести состояние одного студента другому.
+    <LearningProvider key={studentId ?? 'guest'} userId={studentId}>
     <Routes>
       <Route element={<MainLayout userName={session.user?.email ?? 'Гость'} />}>
         <Route index element={<HomePage />} />
         <Route path="catalog" element={<CatalogPage />} />
         <Route path="catalog/:id" element={<CoursePage isAdmin={session.user?.role === 'admin'} />} />
-        <Route path="favorites" element={<FavoritesPage />} />
         <Route path="prop-drilling" element={<PropDrillingPage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="login" element={<LoginPage session={session} />} />
@@ -39,12 +41,16 @@ function App() {
         <Route element={<RequireAuth session={session} />}>
           <Route path="dashboard" element={<DashboardPage session={session} />} />
         </Route>
+        <Route element={<RequireAuth session={session} role="student" />}>
+          <Route path="favorites" element={<FavoritesPage />} />
+        </Route>
         <Route element={<RequireAuth session={session} role="admin" />}>
           <Route path="catalog/:id/edit" element={<CourseEditPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </LearningProvider>
   );
 }
 
@@ -72,11 +78,12 @@ function Header({ userName }) {
 
 function Navigation({ userName }) {
   const { t, theme, toggleTheme, toggleLanguage } = usePreferences();
+  const learning = useLearningState();
   return (
     <nav className="main-nav" aria-label={t('home')}>
       <NavLink to="/" end className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('home')}</NavLink>
       <NavLink to="/catalog" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('catalog')}</NavLink>
-      <NavLink to="/favorites" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('favorites')}</NavLink>
+      {learning && <NavLink to="/favorites" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('favorites')}</NavLink>}
       <NavLink to="/prop-drilling" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('propDrilling')}</NavLink>
       <NavLink to="/about" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('about')}</NavLink>
       <NavLink to="/dashboard" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('dashboard')}</NavLink>
@@ -118,7 +125,7 @@ function HomePage() {
 
 function CatalogPage() {
   const { t } = usePreferences();
-  const { favorites } = useLearningState();
+  const learning = useLearningState();
   const { data: courses, error } = useCatalogRequest(loadCourses);
   if (!courses) return <LoadMessage error={error} />;
 
@@ -126,7 +133,7 @@ function CatalogPage() {
     <section>
       <div className="section-heading">
         <div><p className="eyebrow">Обучение</p><h1>{t('catalog')}</h1></div>
-        <span className="count-badge">{courses.length} курса · {favorites.length} в избранном</span>
+        <span className="count-badge">{courses.length} курса{learning && ` · ${learning.favorites.length} в избранном`}</span>
       </div>
       <div className="course-grid">{courses.map((course) => <CourseCard key={course.id} course={course} />)}</div>
     </section>
@@ -134,10 +141,10 @@ function CatalogPage() {
 }
 
 function CourseCard({ course }) {
-  const { favorites } = useLearningState();
+  const learning = useLearningState();
   const dispatch = useLearningDispatch();
   const { t } = usePreferences();
-  const isFavorite = favorites.includes(course.id);
+  const isFavorite = learning?.favorites.includes(course.id);
   return (
     <article className="course-card panel">
       <div className="card-topline"><span className="status-badge">{courseStatuses[course.status] ?? course.status}</span><span className="course-id">#{course.id}</span></div>
@@ -149,10 +156,10 @@ function CourseCard({ course }) {
       </dl>
       <div className="card-actions">
         <Link className="text-link" to={`/catalog/${course.id}`}>Подробнее <span aria-hidden="true">→</span></Link>
-        <button className={`favorite-button${isFavorite ? ' selected' : ''}`} type="button" aria-pressed={isFavorite}
+        {learning && <button className={`favorite-button${isFavorite ? ' selected' : ''}`} type="button" aria-pressed={isFavorite}
           onClick={() => dispatch({ type: 'TOGGLE_FAVORITE', courseId: course.id })}>
           {isFavorite ? '★' : '☆'} {isFavorite ? t('unfavorite') : t('favorite')}
-        </button>
+        </button>}
       </div>
     </article>
   );
@@ -166,6 +173,7 @@ function CoursePage({ isAdmin }) {
 function CourseDetails({ id, isAdmin }) {
   const { data: course, error } = useCatalogRequest(loadCourse, id);
   const { t } = usePreferences();
+  const learning = useLearningState();
   if (error?.status === 404 || error?.status === 400) {
     return (
       <section className="panel message-panel">
@@ -190,8 +198,9 @@ function CourseDetails({ id, isAdmin }) {
         <div><span>Статус</span><strong>{courseStatuses[course.status] ?? course.status}</strong></div>
       </div>
       {isAdmin && <Link className="button secondary-button detail-edit" to={`/catalog/${course.id}/edit`}>{t('editCourse')}</Link>}
-      <CourseFavoriteButton courseId={course.id} />
-      <CourseProgress courseId={course.id} t={t} />
+      {learning && <CourseFavoriteButton courseId={course.id} />}
+      {learning && <CourseProgress courseId={course.id} t={t} />}
+      {!learning && !isAdmin && <p className="guest-hint"><Link className="text-link" to="/login">{t('signIn')}</Link> {t('signInToTrack')}</p>}
     </article>
   );
 }

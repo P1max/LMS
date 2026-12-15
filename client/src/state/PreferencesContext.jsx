@@ -22,6 +22,7 @@ const messages = {
     courseDeleted: 'Курс уже удалён другим пользователем.', courseHasLessons: 'У курса есть занятия, его нельзя удалить.',
     changedMeanwhile: 'Пока вы редактировали, курс изменил другой администратор. Форма обновлена: его правки и ваши собраны вместе, под полями с расхождением показано его значение. Проверьте и сохраните ещё раз.',
     otherValue: 'Значение другого администратора',
+    signIn: 'Войдите как студент,', signInToTrack: 'чтобы добавлять курс в избранное и отмечать прогресс обучения.',
   },
   en: {
     home: 'Home', catalog: 'Catalog', favorites: 'Favorites', about: 'About',
@@ -40,6 +41,7 @@ const messages = {
     courseDeleted: 'The course was already deleted by another user.', courseHasLessons: 'The course has lessons and cannot be deleted.',
     changedMeanwhile: 'Another administrator changed the course while you were editing. The form now combines their changes with yours; fields that differ show their value below. Review and save again.',
     otherValue: 'Other administrator’s value',
+    signIn: 'Sign in as a student', signInToTrack: 'to add the course to favorites and track your progress.',
   },
 };
 

@@ -119,3 +119,4 @@ h2 { margin-bottom: 12px; font-size: 21px; letter-spacing: -.025em; line-height:
 .danger-button { background: #b42335; }
 .danger-button:hover { background: #961c2c; }
 .field-conflict { color: #a56a00; font-weight: 600; }
+.guest-hint { margin-top: 24px; color: var(--muted); }

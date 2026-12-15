@@ -2,9 +2,9 @@ import React, { createContext, useContext, useCallback, useReducer } from 'react
 
 import { useEncryptedState } from './useEncryptedState.js';
 
-const STORAGE_KEY = 'lms-learning-state';
-const LearningStateContext = createContext(null);
-const LearningDispatchContext = createContext(null);
+// undefined — компонент вне провайдера (ошибка), null — пользователь не студент: избранного и прогресса нет.
+const LearningStateContext = createContext(undefined);
+const LearningDispatchContext = createContext(undefined);
 const emptyState = { favorites: [], progress: {} };
 
 function normalizeLearningState(saved) {
@@ -44,11 +44,23 @@ export function learningReducer(state, action) {
   }
 }
 
-export function LearningProvider({ children }) {
+export function LearningProvider({ userId, children }) {
+  if (!userId) {
+    return (
+      <LearningStateContext.Provider value={null}>
+        <LearningDispatchContext.Provider value={null}>{children}</LearningDispatchContext.Provider>
+      </LearningStateContext.Provider>
+    );
+  }
+  return <StudentLearningProvider userId={userId}>{children}</StudentLearningProvider>;
+}
+
+// Состояние хранится отдельно для каждого студента, чтобы в одном браузере не смешивались чужие данные.
+function StudentLearningProvider({ userId, children }) {
   const [state, dispatch] = useReducer(learningReducer, emptyState);
   const restore = useCallback((saved) => dispatch({ type: 'RESTORE', state: saved }), []);
-  const ready = useEncryptedState(STORAGE_KEY, state, restore, true);
-  if (!ready) return <p role="status">Загрузка состояния…</p>;
+  const ready = useEncryptedState(`lms-learning-state:${userId}`, state, restore);
+  if (!ready) return <p role="status">…</p>;
 
   return (
     <LearningStateContext.Provider value={state}>
@@ -59,12 +71,12 @@ export function LearningProvider({ children }) {
 
 export function useLearningState() {
   const context = useContext(LearningStateContext);
-  if (!context) throw new Error('useLearningState must be used inside LearningProvider');
+  if (context === undefined) throw new Error('useLearningState must be used inside LearningProvider');
   return context;
 }
 
 export function useLearningDispatch() {
   const context = useContext(LearningDispatchContext);
-  if (!context) throw new Error('useLearningDispatch must be used inside LearningProvider');
+  if (context === undefined) throw new Error('useLearningDispatch must be used inside LearningProvider');
   return context;
 }
