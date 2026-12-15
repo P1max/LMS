@@ -34,7 +34,6 @@ function App() {
         <Route index element={<HomePage />} />
         <Route path="catalog" element={<CatalogPage />} />
         <Route path="catalog/:id" element={<CoursePage isAdmin={session.user?.role === 'admin'} />} />
-        <Route path="prop-drilling" element={<PropDrillingPage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="login" element={<LoginPage session={session} />} />
         <Route path="register" element={<RegisterPage session={session} />} />
@@ -54,6 +53,8 @@ function App() {
   );
 }
 
+// Prop drilling (часть 1 ПЗ4): userName проходит MainLayout → Header → Navigation → UserMenu → UserAvatar,
+// хотя использует его только UserAvatar. Тема, язык и состояние обучения берутся из контекстов напрямую.
 function MainLayout({ userName }) {
   const preferences = usePreferences();
   return (
@@ -84,7 +85,6 @@ function Navigation({ userName }) {
       <NavLink to="/" end className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('home')}</NavLink>
       <NavLink to="/catalog" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('catalog')}</NavLink>
       {learning && <NavLink to="/favorites" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('favorites')}</NavLink>}
-      <NavLink to="/prop-drilling" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('propDrilling')}</NavLink>
       <NavLink to="/about" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('about')}</NavLink>
       <NavLink to="/dashboard" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('dashboard')}</NavLink>
       <button className="header-control" type="button" onClick={toggleTheme}>
@@ -251,32 +251,21 @@ function FavoritesPage() {
   );
 }
 
-function PropDrillingPage() {
-  return (
-    <section className="panel content-panel">
-      <p className="eyebrow">Передача данных через свойства</p>
-      <h1>Цепочка prop drilling</h1>
-      <p>Имя пользователя доходит до аватара через промежуточные компоненты. Шапка и меню передают значение дальше, хотя сами не используют имя для своей логики.</p>
-      <ol className="drilling-chain">
-        <li>App передаёт userName в MainLayout.</li>
-        <li>MainLayout передаёт его в Header.</li>
-        <li>Header передаёт его в Navigation.</li>
-        <li>Navigation передаёт его в UserMenu.</li>
-        <li>UserMenu передаёт его в UserAvatar.</li>
-      </ol>
-      <p>Цепочка показана намеренно. Для темы и языка используется контекст, который позволяет нужным компонентам получить значение напрямую.</p>
-    </section>
-  );
-}
-
 function AboutPage() {
   const { t } = usePreferences();
   return (
     <section className="panel content-panel">
       <p className="eyebrow">LMS</p>
       <h1>{t('about')}</h1>
-      <p>Учебное приложение показывает каталог курсов, динамические страницы и инструменты персонального обучения.</p>
-      <p>Тема, язык, избранные курсы и прогресс доступны на разных страницах без передачи одинаковых свойств через всё дерево компонентов.</p>
+      <p className="lead">{t('aboutLead')}</p>
+      <h2>{t('aboutRolesTitle')}</h2>
+      <ul className="about-list">
+        <li><strong>{t('roleGuest')}</strong> — {t('roleGuestText')}</li>
+        <li><strong>{t('roleStudent')}</strong> — {t('roleStudentText')}</li>
+        <li><strong>{t('roleAdmin')}</strong> — {t('roleAdminText')}</li>
+      </ul>
+      <h2>{t('aboutDataTitle')}</h2>
+      <p>{t('aboutDataText')}</p>
     </section>
   );
 }

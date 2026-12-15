@@ -87,7 +87,6 @@ h2 { margin-bottom: 12px; font-size: 21px; letter-spacing: -.025em; line-height:
 .completed-message { margin: 0; color: #187046; font-weight: 750; }
 .content-panel { max-width: 850px; }
 .content-panel p:not(.eyebrow), .login-panel p:not(.eyebrow), .message-panel p:not(.eyebrow) { color: var(--muted); line-height: 1.7; }
-.drilling-chain { margin: 22px 0; padding-left: 24px; color: var(--text); line-height: 1.9; }
 .login-panel { max-width: 620px; }
 .message-panel { max-width: 800px; }
 .empty-panel { padding: 28px; }
@@ -120,3 +119,5 @@ h2 { margin-bottom: 12px; font-size: 21px; letter-spacing: -.025em; line-height:
 .danger-button:hover { background: #961c2c; }
 .field-conflict { color: #a56a00; font-weight: 600; }
 .guest-hint { margin-top: 24px; color: var(--muted); }
+.about-list { margin: 0 0 24px; padding-left: 22px; color: var(--text); line-height: 1.8; }
+.content-panel h2 { margin-top: 8px; }
