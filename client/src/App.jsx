@@ -11,6 +11,7 @@ import {
   useParams,
 } from 'react-router-dom';
 
+import RegisterPage from './RegisterPage.jsx';
 import { loadCourse, loadCourses, useCatalogRequest, useSession } from './lms.js';
 
 function App() {
@@ -25,6 +26,7 @@ function App() {
         <Route path="catalog/:id" element={<CoursePage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="login" element={<LoginPage session={session} />} />
+        <Route path="register" element={<RegisterPage session={session} />} />
         <Route element={<RequireAuth session={session} />}>
           <Route path="dashboard" element={<DashboardPage session={session} />} />
         </Route>
@@ -43,7 +45,6 @@ function MainLayout() {
           <nav className="main-nav" aria-label="Основная навигация">
             <NavLink to="/" end className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>Главная</NavLink>
             <NavLink to="/catalog" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>Каталог</NavLink>
-            <NavLink to="/about" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>О проекте</NavLink>
             <NavLink to="/dashboard" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>Кабинет</NavLink>
           </nav>
         </div>
@@ -211,6 +212,7 @@ function LoginPage({ session }) {
           {pending ? 'Выполняется вход…' : 'Войти'}
         </button>
       </form>
+      <p>Нет аккаунта? <Link className="text-link" to="/register" state={{ from: requested }}>Зарегистрироваться</Link></p>
     </section>
   );
 }

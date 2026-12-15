@@ -79,10 +79,24 @@ export function useSession() {
     }
   }
 
+  async function signUp(credentials) {
+    try {
+      const { data: user } = await request('/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(credentials),
+      });
+      setSession({ ...anonymous, user });
+    } catch (error) {
+      if (error.status === 400) throw new Error('Не удалось зарегистрироваться. Проверьте введённые данные');
+      throw error;
+    }
+  }
+
   async function signOut() {
     await request(sessionPath, { method: 'DELETE' });
     setSession(anonymous);
   }
 
-  return { ...session, signIn, signOut };
+  return { ...session, signIn, signUp, signOut };
 }

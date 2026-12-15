@@ -12,7 +12,8 @@ Content-Type: application/json
 
 {
   "email": "new-student@lms.local",
-  "password": "Student123!"
+  "password": "Student123!",
+  "passwordConfirmation": "Student123!"
 }
 
 ### Войти администратором (пароль из seed)
