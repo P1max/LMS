@@ -11,36 +11,7 @@
   <% } %>
 
   <form method="post" action="/add" class="course-form">
-    <label>
-      Название курса
-      <input type="text" name="title" value="<%= form.title || '' %>" maxlength="<%= formConstraints.textFields.title.maxLength %>" required />
-      <small class="field-hint">Максимум <%= formConstraints.textFields.title.maxLength %> символов</small>
-    </label>
-    <label>
-      Описание
-      <textarea name="description" rows="4" maxlength="<%= formConstraints.textFields.description.maxLength %>" required><%= form.description || '' %></textarea>
-      <small class="field-hint">Максимум <%= formConstraints.textFields.description.maxLength %> символов</small>
-    </label>
-    <label>
-      Преподаватель
-      <input type="text" name="teacher" value="<%= form.teacher || '' %>" maxlength="<%= formConstraints.textFields.teacher.maxLength %>" required />
-      <small class="field-hint">Максимум <%= formConstraints.textFields.teacher.maxLength %> символов</small>
-    </label>
-    <div class="form-row">
-      <label>
-        Продолжительность, часов
-        <input type="text" name="durationHours" inputmode="decimal" maxlength="<%= formConstraints.durationHours.maxInputLength %>" pattern="[0-9]+([.,][0-9]+)?" value="<%= form.durationHours ?? '' %>" required />
-        <small class="field-hint">Не более <%= formConstraints.durationHours.maxInputLength %> символов, от <%= formConstraints.durationHours.minimum %> до <%= formConstraints.durationHours.maximum %> часов</small>
-      </label>
-      <label>
-        Статус
-        <select name="status">
-          <option value="draft" <%= (form.status || 'draft') === 'draft' ? 'selected' : '' %>>Черновик</option>
-          <option value="published" <%= form.status === 'published' ? 'selected' : '' %>>Опубликован</option>
-          <option value="archived" <%= form.status === 'archived' ? 'selected' : '' %>>Архив</option>
-        </select>
-      </label>
-    </div>
+    <%- include('partials/course-fields', { form, formConstraints }) %>
     <button class="button button-primary" type="submit">Сохранить курс</button>
   </form>
 </section>

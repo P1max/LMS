@@ -12,28 +12,31 @@ import {
 } from 'react-router-dom';
 import { useLearningDispatch, useLearningState } from './state/LearningContext.jsx';
 import { usePreferences } from './state/PreferencesContext.jsx';
+import RegisterPage from './RegisterPage.jsx';
+import { loadCourse, loadCourses, useCatalogRequest, useSession } from './lms.js';
 
-const courses = [
-  { id: 1, title: 'Основы веб-разработки', description: 'HTML, CSS и первые интерактивные страницы.', teacher: 'Анна Петрова', durationHours: 36, status: 'Опубликован' },
-  { id: 2, title: 'Node.js и Express', description: 'Серверные приложения и интерфейсы для клиентов.', teacher: 'Иван Соколов', durationHours: 48, status: 'Черновик' },
-  { id: 3, title: 'Основы баз данных', description: 'Модели данных, запросы и связи между сущностями.', teacher: 'Мария Орлова', durationHours: 42, status: 'Опубликован' },
-];
+const courseStatuses = {
+  draft: 'Черновик',
+  published: 'Опубликован',
+  archived: 'В архиве',
+};
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const session = useSession();
 
   return (
     <Routes>
-      <Route element={<MainLayout userName="Алексей Перко" />}>
+      <Route element={<MainLayout userName={session.user?.email ?? 'Гость'} />}>
         <Route index element={<HomePage />} />
         <Route path="catalog" element={<CatalogPage />} />
         <Route path="catalog/:id" element={<CoursePage />} />
         <Route path="favorites" element={<FavoritesPage />} />
         <Route path="prop-drilling" element={<PropDrillingPage />} />
         <Route path="about" element={<AboutPage />} />
-        <Route path="login" element={<LoginPage isAuthenticated={isAuthenticated} onLogin={() => setIsAuthenticated(true)} />} />
-        <Route element={<RequireAuth isAuthenticated={isAuthenticated} />}>
-          <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="login" element={<LoginPage session={session} />} />
+        <Route path="register" element={<RegisterPage session={session} />} />
+        <Route element={<RequireAuth session={session} />}>
+          <Route path="dashboard" element={<DashboardPage session={session} />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
@@ -45,26 +48,26 @@ function MainLayout({ userName }) {
   const preferences = usePreferences();
   return (
     <div className={`app-shell theme-${preferences.theme}`}>
-      <Header userName={userName} preferences={preferences} />
+      <Header userName={userName} />
       <main className="page-content"><Outlet /></main>
       <footer className="site-footer">LMS · {preferences.language === 'ru' ? 'состояние учебного каталога' : 'learning catalog state'}</footer>
     </div>
   );
 }
 
-function Header({ userName, preferences }) {
+function Header({ userName }) {
   return (
     <header className="site-header">
       <div className="header-inner">
         <Link className="brand" to="/">LMS Courses</Link>
-        <Navigation userName={userName} preferences={preferences} />
+        <Navigation userName={userName} />
       </div>
     </header>
   );
 }
 
-function Navigation({ userName, preferences }) {
-  const { t, theme, toggleTheme, toggleLanguage } = preferences;
+function Navigation({ userName }) {
+  const { t, theme, toggleTheme, toggleLanguage } = usePreferences();
   return (
     <nav className="main-nav" aria-label={t('home')}>
       <NavLink to="/" end className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>{t('home')}</NavLink>
@@ -112,6 +115,9 @@ function HomePage() {
 function CatalogPage() {
   const { t } = usePreferences();
   const { favorites } = useLearningState();
+  const { data: courses, error } = useCatalogRequest(loadCourses);
+  if (!courses) return <LoadMessage error={error} />;
+
   return (
     <section>
       <div className="section-heading">
@@ -130,7 +136,7 @@ function CourseCard({ course }) {
   const isFavorite = favorites.includes(course.id);
   return (
     <article className="course-card panel">
-      <div className="card-topline"><span className="status-badge">{course.status}</span><span className="course-id">#{course.id}</span></div>
+      <div className="card-topline"><span className="status-badge">{courseStatuses[course.status] ?? course.status}</span><span className="course-id">#{course.id}</span></div>
       <h2>{course.title}</h2>
       <p>{course.description}</p>
       <dl className="course-meta">
@@ -150,9 +156,13 @@ function CourseCard({ course }) {
 
 function CoursePage() {
   const { id } = useParams();
-  const course = courses.find((item) => item.id === Number(id));
+  return <CourseDetails key={id} id={id} />;
+}
+
+function CourseDetails({ id }) {
+  const { data: course, error } = useCatalogRequest(loadCourse, id);
   const { t } = usePreferences();
-  if (!course) {
+  if (error?.status === 404 || error?.status === 400) {
     return (
       <section className="panel message-panel">
         <p className="eyebrow">Курс не найден</p>
@@ -162,6 +172,8 @@ function CoursePage() {
       </section>
     );
   }
+  if (!course) return <LoadMessage error={error} />;
+
   return (
     <article className="panel detail-panel">
       <Link className="back-link" to="/catalog">← Все курсы</Link>
@@ -171,7 +183,7 @@ function CoursePage() {
       <div className="detail-grid">
         <div><span>Преподаватель</span><strong>{course.teacher}</strong></div>
         <div><span>Продолжительность</span><strong>{course.durationHours} часов</strong></div>
-        <div><span>Статус</span><strong>{course.status}</strong></div>
+        <div><span>Статус</span><strong>{courseStatuses[course.status] ?? course.status}</strong></div>
       </div>
       <CourseFavoriteButton courseId={course.id} />
       <CourseProgress courseId={course.id} t={t} />
@@ -211,6 +223,9 @@ function CourseProgress({ courseId, t }) {
 function FavoritesPage() {
   const { favorites } = useLearningState();
   const { t } = usePreferences();
+  const { data: courses, error } = useCatalogRequest(loadCourses);
+  if (!courses) return <LoadMessage error={error} />;
+
   const favoriteCourses = courses.filter((course) => favorites.includes(course.id));
   return (
     <section>
@@ -252,38 +267,109 @@ function AboutPage() {
   );
 }
 
-function RequireAuth({ isAuthenticated }) {
-  const location = useLocation();
-  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location }} />;
-  return <Outlet />;
-}
-
-function LoginPage({ isAuthenticated, onLogin }) {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const destination = location.state?.from?.pathname || '/dashboard';
-  if (isAuthenticated) return <Navigate to={destination} replace />;
+function LoadMessage({ error }) {
   return (
-    <section className="panel login-panel">
-      <p className="eyebrow">Вход</p>
-      <h1>Демонстрационная авторизация</h1>
-      <p>Кнопка устанавливает локальный флаг входа и возвращает на запрошенную страницу.</p>
-      <button className="button" type="button" onClick={() => { onLogin(); navigate(destination, { replace: true }); }}>
-        Войти в учебный кабинет
-      </button>
+    <section className="panel message-panel">
+      {error ? (
+        <p role="alert">{error.message} <Link className="text-link" to="/" reloadDocument>На главную</Link></p>
+      ) : <p role="status">Загрузка…</p>}
     </section>
   );
 }
 
-function DashboardPage() {
-  return <section className="panel content-panel"><p className="eyebrow">Доступ после входа</p><h1>Личный кабинет</h1><p>Маршрут доступен после демонстрационной авторизации.</p></section>;
+function RequireAuth({ session }) {
+  const location = useLocation();
+  if (session.loading || session.error) return <LoadMessage error={session.error} />;
+  if (!session.user) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
+  }
+  return <Outlet />;
+}
+
+function LoginPage({ session }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const requested = location.state?.from;
+  const destination = requested?.pathname === '/dashboard'
+    ? { pathname: requested.pathname, search: requested.search, hash: requested.hash }
+    : '/dashboard';
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState(false);
+
+  if (session.loading) return <LoadMessage />;
+  if (session.user) return <Navigate to={destination} replace />;
+
+  async function handleLogin(event) {
+    event.preventDefault();
+    const credentials = Object.fromEntries(new FormData(event.currentTarget));
+    setPending(true);
+    setError(null);
+    try {
+      await session.signIn(credentials);
+      navigate(destination, { replace: true });
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="panel login-panel">
+      <p className="eyebrow">Вход по почте</p>
+      <h1>Вход в личный кабинет</h1>
+      <form className="login-form" onSubmit={handleLogin}>
+        <label>Электронная почта<input name="email" type="email" maxLength={254} autoComplete="username" required /></label>
+        <label>Пароль<input name="password" type="password" maxLength={72} autoComplete="current-password" required /></label>
+        {(error || session.error) && <p role="alert">{error ?? session.error.message}</p>}
+        <button className="button" type="submit" disabled={pending}>
+          {pending ? 'Выполняется вход…' : 'Войти'}
+        </button>
+      </form>
+      <p>Нет аккаунта? <Link className="text-link" to="/register" state={{ from: requested }}>Зарегистрироваться</Link></p>
+    </section>
+  );
+}
+
+function DashboardPage({ session }) {
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState(false);
+
+  async function handleLogout() {
+    setPending(true);
+    setError(null);
+    try {
+      await session.signOut();
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="panel content-panel">
+      <p className="eyebrow">Защищённый маршрут</p>
+      <h1>Личный кабинет</h1>
+      <p className="lead">{session.user.email}</p>
+      <p>Роль: {session.user.role === 'admin' ? 'Администратор' : 'Студент'}</p>
+      {error && <p role="alert">{error}</p>}
+      <div className="dashboard-actions">
+        <Link className="text-link" to="/catalog">Перейти к курсам →</Link>
+        <button type="button" className="button" onClick={handleLogout} disabled={pending}>Выйти</button>
+      </div>
+    </section>
+  );
 }
 
 function NotFoundPage() {
+  const location = useLocation();
   return (
     <section className="panel message-panel">
-      <p className="eyebrow">404</p><h1>Страница не найдена</h1>
-      <p>В приложении нет маршрута с таким адресом.</p><Link className="button" to="/">На главную</Link>
+      <p className="eyebrow">Ошибка 404</p>
+      <h1>Страница не найдена</h1>
+      <p>Маршрут <strong>{location.pathname}</strong> не зарегистрирован в приложении.</p>
+      <Link className="button" to="/">На главную</Link>
     </section>
   );
 }

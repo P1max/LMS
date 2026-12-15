@@ -7,3 +7,7 @@ coverage/
 .env.*
 !.env.example
 logs/*.log
+
+/docs/
+/client/dist/
+/test-results/

@@ -9,7 +9,7 @@ async function importCourses(sequelize, transaction) {
   const source = path.join(__dirname, '..', 'data', 'courses.json');
   const savedCourses = JSON.parse(await fs.readFile(source, 'utf8'));
   if (!Array.isArray(savedCourses)) {
-    throw new Error('data/courses.json must contain an array of courses');
+    throw new Error('db/data/courses.json must contain an array of courses');
   }
 
   const [existingCourses] = await sequelize.query('SELECT * FROM "Courses"', { transaction });

@@ -1,0 +1,19 @@
+<%- include('partials/header', { title, user }) %>
+
+<a class="back-link" href="/item/<%= course.id %>">← Вернуться к курсу</a>
+<section class="form-card">
+  <h1>Удалить курс?</h1>
+  <p>Курс № <%= course.id %> «<%= course.title %>»</p>
+  <p><%= course.description %></p>
+  <p><%= course.teacher %>, <%= course.durationHours %> ч. · <%= course.status %></p>
+  <% if (error) { %>
+    <div class="alert" role="alert"><%= error %></div>
+  <% } %>
+  <form method="post" action="/item/<%= course.id %>/delete" class="course-actions">
+    <input type="hidden" name="revision" value="<%= revision %>" />
+    <button class="button button-danger" type="submit">Подтвердить удаление</button>
+    <a class="button" href="/item/<%= course.id %>">Отмена</a>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

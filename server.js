@@ -9,7 +9,7 @@ const userRoutes = require('./routes/userRoutes');
 const apiRoutes = require('./routes/apiRoutes');
 const requestLogger = require('./middleware/requestLogger');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
-const { sequelize } = require('./models');
+const { sequelize } = require('./db/models');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;

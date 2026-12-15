@@ -1,13 +1,13 @@
 'use strict';
 
-const bcrypt = require('bcrypt');
+const { hashPassword } = require('../../services/auth/passwordService');
 
 const email = 'student@lms.local';
 
 module.exports = {
   async up(queryInterface) {
     const now = new Date();
-    const passwordHash = await bcrypt.hash('Student123!', 10);
+    const passwordHash = await hashPassword(email, 'Student123!');
     await queryInterface.bulkInsert('Users', [
       { email, passwordHash, role: 'student', createdAt: now, updatedAt: now },
     ], { ignoreDuplicates: true });

@@ -1,6 +1,6 @@
 'use strict';
 
-const { SESSION_COOKIE, readToken, readSession } = require('../services/sessionService');
+const { SESSION_COOKIE, readToken, readSession } = require('../services/auth/sessionService');
 const { isSameOrigin } = require('./sameOrigin');
 
 function requirePageSession(req, res, next) {

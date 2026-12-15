@@ -12,7 +12,7 @@
         <p class="error-code"><%= statusCode %></p>
         <h1><%= title %></h1>
         <p><%= message %></p>
-        <a class="button button-primary" href="/">На главную</a>
+        <a class="button button-primary" href="/"><%= typeof actionLabel === 'string' ? actionLabel : 'На главную' %></a>
       </section>
     </main>
   </body>
